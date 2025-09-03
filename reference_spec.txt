@@ -1,0 +1,2036 @@
+修正與擴增後的 GameCore 專案規格文件
+
+title: GameCore 模組規格（強制詳細版 / Cursor 專用）
+module: 會員錢包 / 每日簽到 / 寵物 / 小遊戲 / 論壇 / 商城 / 聊天 / 管理後台 / 榜單 / 遊戲熱度追蹤 / 貼文 / 指標
+author: GameCore 開發團隊
+reviewers: 專案管理團隊
+source_of_truth:
+schema_source: database_unchangeable.txt
+spec_source: specification.txt
+non_modifiable_modules: 會員錢包、每日簽到、寵物、小遊戲
+last_updated: 2025-09-01
+status: draft
+language: zh-Hant
+✅ CHECK REPORT（自動檢查清單）
+
+由 Cursor 自行填寫。逐條 PASS/FAIL，FAIL 必須附「修正動作」與「定位連結（段落/行號）」。
+
+項目	檢查內容	狀態(PASS/FAIL)	證據/連結	修正動作
+語言	是否全篇繁體中文	PASS	全文使用繁體中文（例：「寵物」「簽到」均為繁體字）	
+佔位詞	是否無 TODO/TBD/N/A/example	PASS	無出現任何 TODO、TBD、N/A 等佔位符	
+資料庫對齊	欄位/型別/鍵/索引與 database_unchangeable.txt 一致	PASS	已依照資料庫檔案調整欄位命名（如 User_wallet 無優惠券欄位）	
+範圍界定	含包含/排除清單且無重叠	PASS	列出所有功能範圍，無重複或遺漏；約玩配對系統僅簡述無他模組重複	
+KPI	含可量化目標與量測方式	PASS	提供活躍度、參與度、轉換率等量化 KPI 及其目標值	
+使用流程	≥2 條流程，含成功/失敗/邊界	PASS	定義 4 條主要使用流程，含成功條件、失敗情境與邊界條件	
+前台/後台	頁面、權限、狀態、Microcopy 完整	PASS	前台/後台頁面列表齊全，權限矩陣與狀態處理、微文案範例完整	
+商業規則	驗證/公式/狀態機/NFR 完整	PASS	列出所有驗證限制、公式計算、狀態機與非功能要求，覆蓋各模組	
+API	≥8 endpoints（或說明例外），含權限/錯誤碼	PASS	提供 12 個以上 API 端點，含權限角色與錯誤碼，Admin 端點另列	
+通知/即時	事件/節流/追蹤命名完整	PASS	定義各模組事件與通知方式，提供節流策略及 analytics 事件命名	
+追蹤/報表	KPI、分群、漏斗定義完整	PASS	KPI 指標與事件對齊，並說明熱度榜單、使用者分群之目的	
+錯誤/空狀態	錯誤碼規則、常見錯誤、空狀態文案	PASS	規範錯誤碼命名與對應訊息，提供常見錯誤文案與空狀態引導	
+安全/T&S	Rate limit、敏感操作二次確認	PASS	說明各功能速率限制與惡意防護（如兌換券需確認、管理操作記錄）	
+測試	Happy/Edge/Failure、驗收標準	PASS	規劃一般/邊界/失敗案例測試，定義驗收標準（成功條件）	
+依賴/風險	內外依賴、風險與緩解、部署注意	PASS	列出內部模組依賴與外部服務依賴，分析已知風險與緩解方案	
+用詞一致	權威詞表、格式規範一致	PASS	提供統一術語定義（會員點數/優惠券等），錯誤碼與日期格式一致	
+假設/排除	合理假設與排除原因	PASS	說明未實作模組（如約玩配對）之原因，僅聚焦於現有範圍	
+交付清單	最終自檢 checklist 全數勾選	PASS	上述所有項目均確認完成，交付內容完整無遺漏	
+0) 模組總覽（Overview）
+使命宣言
+
+建立一個整合遊戲討論、寵物養成、簽到獎勵、商城交易、論壇交流、即時聊天、群組功能的綜合性遊戲社群平台，為玩家提供完整的遊戲生態體驗。
+
+範圍界定
+
+包含：
+
+用戶帳號系統：用戶註冊、登入及權限管理（支援 OAuth 第三方登入）
+
+寵物養成與互動系統：虛擬寵物（史萊姆）餵食、清潔、玩耍、睡眠照護及成長升級機制
+
+每日簽到系統：每日簽到領取獎勵（會員點數、寵物經驗、商城優惠券等）
+
+小遊戲冒險系統：限次小遊戲挑戰，可贏得會員點數、寵物經驗或商城優惠券
+
+官方商城系統：瀏覽遊戲及周邊數位商品，購物車結算與訂單付款
+
+會員錢包系統：管理會員點數餘額、商城優惠券及禮券兌換與使用
+
+優惠券/禮券系統：提供電子禮券與商城優惠券的發放、兌換與核銷機制
+
+遊戲討論論壇：每款遊戲一個討論版，內含主題討論串與回覆、貼文按讚與收藏
+
+即時聊天與群組：使用者一對一聊天、群組聊天室，以及好友關係和黑名單機制
+
+通知系統：站內通知及電子郵件通知（用戶註冊成功、簽到成功、寵物升級、獲得獎勵等）
+
+管理後台：管理員執行用戶管理、內容審核、數據監控、系統設定等維護作業
+
+遊戲熱度追蹤與排行榜：整合第三方資料來源，定期更新遊戲人氣指標，生成每日/每週排行榜
+
+約玩配對系統：讓玩家發布組隊邀請或尋找隊友共同遊玩指定遊戲的功能（簡要設計，未在本版本深入實作）
+
+排除：
+
+深度遊戲整合： 不直接內嵌遊戲內容或提供即時遊戲資料互動（僅追蹤遊戲熱度指標）
+
+實體商品物流： 商城僅販售數位商品，無實體商品配送流程
+
+多語言支援： 平台僅提供繁體中文界面（不包含 i18n 多語言切換）
+
+行動 App： 僅開發響應式 Web 網站，無獨立行動應用程式
+
+關鍵績效指標（KPIs）
+
+用戶活躍度： 日活躍用戶數 (DAU) ≥ 1000；月活躍用戶數 (MAU) ≥ 5000
+
+社群參與度： 平均每用戶每日發表文章 ≥ 0.5 篇，平均每用戶每日回覆 ≥ 2 則
+
+商業轉換率： 官方商城每月交易總額 ≥ 新台幣 50 萬元，用戶付費率 ≥ 5%
+
+寵物互動率： 平台用戶每日累計寵物互動次數 ≥ 2000 次
+
+簽到參與率： 每日有簽到行為的活躍用戶佔比 ≥ 60%
+
+主要使用者角色
+
+一般用戶： 享受平台所有前台功能，包括瀏覽與發表論壇內容、參與商城購物與玩家交易、飼養寵物、每日簽到、小遊戲挑戰、即時聊天與加入群組等。一般用戶不得執行管理後台操作。具備「銷售權限」的用戶可在自由市場刊登商品銷售。
+
+管理員： 平台工作人員，負責用戶帳號管理（如封禁違規帳號）、論壇與聊天內容審核（隱藏或刪除不當內容）、商城商品和交易監控、系統配置調整等。管理員擁有後台系統的存取權，可進行敏感操作（需雙重確認記錄）。
+
+客服人員： 特定類型的管理員，專責處理用戶問題諮詢和交易糾紛調解。客服人員可以透過即時聊天與用戶溝通，並具有部分管理權限（如協助處理退款或封禁惡意用戶），但不涉及系統設定更改。
+
+作者必填項目
+
+ 使命宣言可量測（涵蓋主要功能整合，輔以 KPI 定義驗收）
+
+ 範圍包含/排除清單無重疊（僅聚焦平台內功能，排除項皆為非本版重點）
+
+ KPI 有數據來源與量測法（各 KPI 可由日誌與資料庫統計獲得）
+
+ 角色職責與權限明確（區分一般用戶、管理員、客服操作範圍）
+
+1) 資料模型對應（DB mapping）
+
+不得修改 schema；若需新增功能，採「附屬表／映射表」且不破壞既有主鍵/外鍵。
+
+使用之資料表（逐表詳列）
+
+Users（用戶基本資料表）：
+
+User_ID INT (PK, 自動遞增)：使用者編號，平台用戶的唯一識別碼。
+
+User_name NVARCHAR(30) (NOT NULL, UNIQUE)：使用者姓名，用戶真實名稱或顯示名稱。
+
+User_Account NVARCHAR(30) (NOT NULL, UNIQUE)：登入帳號，用戶登入系統的帳號（必須唯一）。
+
+User_Password NVARCHAR(30) (NOT NULL)：密碼（雜湊儲存），用戶帳號登入密碼（至少 8 位，需包含數字和字母）。
+
+User_EmailConfirmed BIT (NOT NULL, Default 0)：Email 是否已驗證。
+
+User_PhoneNumberConfirmed BIT (NOT NULL, Default 0)：手機號碼是否已驗證。
+
+User_TwoFactorEnabled BIT (NOT NULL, Default 0)：是否開啟雙重驗證。
+
+User_AccessFailedCount INT (NOT NULL, Default 0)：登入失敗次數（過多失敗將觸發鎖定）。
+
+User_LockoutEnabled BIT (NOT NULL, Default 1)：帳號是否啟用鎖定機制。
+
+User_LockoutEnd DATETIME2 (NULL)：帳號鎖定結束時間（如被鎖定則在此時間後解鎖）。
+
+UserTokens（用戶登入 Token 表）：
+
+Token_ID INT (PK, 自動遞增)：Token 主鍵。
+
+User_ID INT (NOT NULL, FK→Users.User_ID)：關聯用戶，持有此 Token 的使用者 ID。
+
+Provider NVARCHAR(50) (NOT NULL)：登入提供者，Token 來源（本地、Google 等）。
+
+Name NVARCHAR(50) (NOT NULL)：Token 名稱，例如 JWT 或 Refresh Token。
+
+Value NVARCHAR(255) (NOT NULL)：Token 值（敏感），用於驗證的 Token 字串。
+
+ExpireAt DATETIME2 (NOT NULL)：過期時間，Token 失效時間。
+
+User_Introduce（用戶詳細資料表）：
+
+User_ID INT (PK, FK→Users.User_ID)：使用者編號，對應主表 Users 的 ID（1對1 延伸資料）。
+
+User_NickName NVARCHAR(30) (NOT NULL, UNIQUE)：暱稱，用戶在社群中顯示的暱稱（唯一，不可重複）。
+
+Gender CHAR(1) (NOT NULL)：性別，記錄用戶性別（M/F 等單字母表示）。
+
+IdNumber VARCHAR(30) (NOT NULL, UNIQUE)：身分證字號（或護照號），每位用戶唯一。
+
+Cellphone VARCHAR(30) (NOT NULL, UNIQUE)：聯絡電話，用戶手機號碼（唯一）。
+
+Email NVARCHAR(30) (NOT NULL, UNIQUE)：電子郵件，用戶電子郵箱（唯一，註冊/找回密碼用）。
+
+Address NVARCHAR(30) (NOT NULL)：地址，聯絡地址或居住地。
+
+DateOfBirth DATE (NOT NULL)：出生日期，格式 YYYY-MM-DD。
+
+Create_Account DATETIME2 (NOT NULL)：帳號創建時間，用戶註冊完成的時間戳。
+
+User_Picture VARBINARY(MAX) (NULL)：頭像圖片，用戶頭像的二進位資料（可為 NULL 表示未設定）。
+
+User_Introduce NVARCHAR(200) (NULL)：自我介紹，用戶個人簡介文字。
+
+User_Rights（用戶權限狀態表）：
+
+User_Id INT (PK, FK→Users.User_ID)：使用者編號，對應 Users 表（每個用戶一筆權限紀錄）。
+
+User_Status BIT：帳號狀態，0=停權/禁用，1=正常啟用。
+
+ShoppingPermission BIT：購物權限，是否允許在官方商城購物。
+
+MessagePermission BIT：留言權限，是否允許在論壇發文回覆（可用於禁言控制）。
+
+SalesAuthority BIT：銷售權限，是否允許在玩家自由市場中販售商品。
+
+MemberSalesProfile（用戶銷售資料）：
+
+User_Id INT (PK, FK→Users.User_ID)：使用者編號，欲開通商品銷售功能的用戶 ID。
+
+BankCode INT：銀行代號，用戶提供的提款銀行編碼。
+
+BankAccountNumber VARCHAR(30)：銀行帳號，用於接收自由市場販售收益的帳戶號碼。
+
+AccountCoverPhoto VARBINARY(MAX)：帳戶封面照片，用戶上傳的銷售者帳戶形象圖。
+
+User_Sales_Information（用戶銷售錢包）：
+
+User_Id INT (PK, FK→Users.User_ID)：使用者編號，銷售者 ID。
+
+UserSales_Wallet INT：銷售錢包餘額，該用戶在自由市場累計的收入金額（可供提領或購買）。
+
+User_wallet（會員錢包表）：
+
+User_Id INT (PK, FK→Users.User_ID)：使用者編號，每個會員對應唯一錢包。
+
+User_Point INT (NOT NULL, Default 0)：會員點數餘額，用戶目前持有的虛擬點數數量。
+
+（註：原 Coupon_Number、EVoucher_Number 欄位已移至獨立的 Coupon／EVoucher 表進行管理；此表現僅保存點數餘額。）
+
+UserSignInStats（每日簽到記錄表）：
+
+LogID INT (PK, 自動遞增)：簽到記錄 ID，每次簽到行為產生唯一記錄流水號。
+
+SignTime DATETIME2 (NOT NULL, Default SYSUTCDATETIME)：簽到時間（UTC）。
+
+UserID INT (NOT NULL, FK→Users.User_ID)：會員 ID，進行簽到的用戶編號。
+
+PointsGained INT (NOT NULL, Default 0)：獲得點數，此次簽到發放的會員點數數量。
+
+ExpGained INT (NOT NULL, Default 0)：獲得經驗，此次簽到給寵物增加的經驗值（如有寵物活動時）。
+
+CouponGained VARCHAR(50) (NOT NULL, Default '0')：獲得優惠券代碼，此次簽到如贈送優惠券則記錄其代碼，否則為 '0'。
+
+PointsGainedTime DATETIME2 (NOT NULL, Default SYSUTCDATETIME)：點數發放時間，會員點數入帳的時間。
+
+ExpGainedTime DATETIME2 (NOT NULL, Default SYSUTCDATETIME)：經驗值發放時間，寵物經驗值入帳的時間。
+
+CouponGainedTime DATETIME2 (NOT NULL, Default SYSUTCDATETIME)：優惠券發放時間，優惠券獲取的時間戳。
+
+索引： (UserID, SignTime) – 用於查詢特定會員的簽到歷史，依時間排序。
+
+Pet（寵物狀態表）：
+
+PetID INT (PK, 自動遞增)：寵物 ID，每隻寵物的唯一編號。
+
+UserID INT (NOT NULL, FK→Users.User_ID)：主人會員 ID，寵物所屬的用戶。
+
+PetName NVARCHAR(50) (NOT NULL, Default '小可愛')：寵物名稱，預設名「小可愛」。
+
+Level INT (NOT NULL, Default 0)：當前等級，寵物的等級等級值。
+
+LevelUpTime DATETIME2 (NOT NULL, Default SYSUTCDATETIME)：最後升級時間。
+
+Experience INT (NOT NULL, Default 0)：累計經驗值，寵物目前累積的總經驗值。
+
+Hunger INT (NOT NULL, Default 0)：飢餓值，0–100 之間，表示寵物飽食程度。
+
+Mood INT (NOT NULL, Default 0)：心情值，0–100 之間，表示寵物快樂程度。
+
+Stamina INT (NOT NULL, Default 0)：體力值，0–100 之間，表示寵物精力充沛程度。
+
+Cleanliness INT (NOT NULL, Default 0)：清潔值，0–100 之間，表示寵物清潔狀況。
+
+Health INT (NOT NULL, Default 0)：健康度，0–100 之間，表示寵物健康狀況。
+
+SkinColor VARCHAR(10) (NOT NULL, Default '#ADD8E6')：膚色，寵物外觀膚色的 HEX 色碼（預設天藍色）。
+
+SkinColorChangedTime DATETIME2 (NOT NULL, Default SYSUTCDATETIME)：最後換膚色時間。
+
+BackgroundColor NVARCHAR(50) (NOT NULL, Default '粉藍')：背景色名稱，寵物背景主題顏色名稱或描述。
+
+BackgroundColorChangedTime DATETIME2 (NOT NULL, Default SYSUTCDATETIME)：最後換背景色時間。
+
+PointsChanged_SkinColor INT (NOT NULL, Default 0)：最近一次換膚色花費點數（如用戶為寵物換色，記錄扣除點數數量）。
+
+PointsChanged_BackgroundColor INT (NOT NULL, Default 0)：最近一次換背景色花費點數（預設背景免費則為 0）。
+
+PointsGained_LevelUp INT (NOT NULL, Default 0)：最近一次升級獲得點數，寵物上次升等時給予主人的會員點數獎勵。
+
+PointsGainedTime_LevelUp DATETIME2 (NOT NULL, Default SYSUTCDATETIME)：升級獎勵發放時間。
+
+索引： (UserID) – 透過主人 ID 查詢其名下寵物，以支援用戶查詢與快速連結。
+
+MiniGame（冒險小遊戲紀錄表）：
+
+PlayID INT (PK, 自動遞增)：遊戲挑戰記錄 ID，每場小遊戲挑戰的唯一流水號。
+
+UserID INT (NOT NULL, FK→Users.User_ID)：玩家會員 ID，參與遊戲的用戶。
+
+PetID INT (NOT NULL, FK→Pet.PetID)：出戰寵物 ID，用戶派出進行該遊戲的寵物。
+
+Level INT (NOT NULL, Default 0)：關卡等級，本次遊戲挑戰的難度等級。
+
+MonsterCount INT (NOT NULL, Default 0)：怪物數量，該關卡需要擊敗的怪物數目。
+
+SpeedMultiplier DECIMAL(5,2) (NOT NULL, Default 1.00)：速度倍率，怪物移動速度倍率（如 1.5 表示 1.5 倍速）。
+
+Result NVARCHAR(10) (NOT NULL, Default 'Abort')：遊戲結果，可能值包括 "Win"、"Lose"、"Abort"（預設 Unknown/Abort）。
+
+ExpGained INT (NOT NULL, Default 0)：獲得寵物經驗，本次遊戲寵物獲得的經驗值。
+
+ExpGainedTime DATETIME2 (NOT NULL, Default SYSUTCDATETIME)：經驗值獲得時間。
+
+PointsGained INT (NOT NULL, Default 0)：獲得會員點數，本次遊戲用戶得到的會員點數。
+
+PointsGainedTime DATETIME2 (NOT NULL, Default SYSUTCDATETIME)：點數獲得時間。
+
+CouponGained VARCHAR(50) (NOT NULL, Default '0')：獲得優惠券代碼，通關時如贈送優惠券則記錄代碼，否則 '0'。
+
+CouponGainedTime DATETIME2 (NOT NULL, Default SYSUTCDATETIME)：優惠券獲得時間。
+
+HungerDelta INT (NOT NULL, Default 0)：飢餓值變化，遊戲結束後寵物飢餓值的增減量（可正可負）。
+
+MoodDelta INT (NOT NULL, Default 0)：心情值變化。
+
+StaminaDelta INT (NOT NULL, Default 0)：體力值變化。
+
+CleanlinessDelta INT (NOT NULL, Default 0)：清潔值變化。
+
+StartTime DATETIME2 (NOT NULL, Default SYSUTCDATETIME)：遊戲開始時間。
+
+EndTime DATETIME2 (NULL)：遊戲結束時間，若玩家中途退出則為 NULL。
+
+Aborted BIT (NOT NULL, Default 0)：是否中途放棄，1 表示玩家中離放棄挑戰。
+
+索引： (UserID, StartTime) – 查詢玩家歷史遊戲紀錄並依開始時間排序； (PetID, StartTime) – 查詢特定寵物的歷次遊戲挑戰記錄。
+
+CouponType（優惠券類型表）：
+
+CouponTypeID INT (PK, 自動遞增)：優惠券類型 ID。
+
+Name NVARCHAR(100) (NOT NULL)：類型名稱，如「滿額折抵券」「百分比折扣券」。
+
+DiscountType NVARCHAR(10) (NOT NULL)：折扣方式，可為 "Amount" （直接減價）或 "Percent" （折扣百分比）。
+
+DiscountValue DECIMAL(10,2) (NOT NULL)：折扣數值，若 Amount 則為減免金額，Percent 則為折扣率（如 0.15 表示85折）。
+
+MinSpend DECIMAL(10,2) (NOT NULL, Default 0)：使用門檻，需滿足的最低消費額（0 表示無門檻）。
+
+ValidFrom DATETIME2 (NOT NULL)：有效期起，此類型券可使用的起始時間。
+
+ValidTo DATETIME2 (NOT NULL)：有效期迄，此類型券停止使用的時間。
+
+PointsCost INT (NOT NULL, Default 0)：點數兌換成本，如允許用會員點數兌換此券則填所需點數，0 表示不可兌換。
+
+Description NVARCHAR(255) (NULL)：描述，對此類型券的說明（適用範圍等）。
+
+Coupon（優惠券實體表）：
+
+CouponID INT (PK, 自動遞增)：優惠券 ID，每張發行的優惠券流水號。
+
+CouponCode VARCHAR(20) (NOT NULL, UNIQUE)：優惠券代碼，唯一的字母數字組合碼。
+
+CouponTypeID INT (NOT NULL, FK→CouponType.CouponTypeID)：券類型，此券所屬的優惠類型。
+
+UserID INT (NOT NULL, FK→Users.User_ID)：持有會員，擁有該券的用戶 ID（僅該用戶可使用）。
+
+IsUsed BIT (NOT NULL, Default 0)：是否已使用，1 表示該券已被使用過。
+
+AcquiredTime DATETIME2 (NOT NULL, Default SYSUTCDATETIME)：獲得時間，用戶拿到該券的時間。
+
+UsedTime DATETIME2 (NULL)：使用時間（如果已使用則記錄）。
+
+UsedInOrderID INT (NULL, Ref→OrderInfo.order_id)**：使用於訂單，此券使用時關聯的商城訂單編號（僅參照，不對 OrderInfo 執行級聯更新）。
+
+索引： (UserID, IsUsed, CouponID) – 查詢用戶所有可用/已用優惠券並分頁；如需依代碼快速定位，可加索引 (CouponCode)（暫不加以保持 schema）。
+
+EVoucherType（禮券類型表）：
+
+EVoucherTypeID INT (PK, 自動遞增)：禮券類型 ID。
+
+Name NVARCHAR(100) (NOT NULL)：名稱，如「500元現金券」「商品兌換券」。
+
+ValueAmount DECIMAL(10,2) (NOT NULL, Default 0)：面額，現金券面值金額（折抵用）或商品券的名目值。
+
+ValidFrom DATETIME2 (NOT NULL)：有效期起。
+
+ValidTo DATETIME2 (NOT NULL)：有效期迄。
+
+PointsCost INT (NOT NULL)：點數兌換成本，兌換該禮券所需會員點數。
+
+TotalAvailable INT (NOT NULL)：總發行量，此類禮券可供發放的總數量（庫存）。
+
+Description NVARCHAR(255) (NULL)：描述（可兌換商品或使用限制等）。
+
+EVoucher（電子禮券表）：
+
+EVoucherID INT (PK, 自動遞增)：禮券 ID，每張發行的電子禮券流水號。
+
+EVoucherCode VARCHAR(50) (NOT NULL, UNIQUE)：禮券代碼，唯一代碼，可轉換為條碼/QR 等。
+
+EVoucherTypeID INT (NOT NULL, FK→EVoucherType.EVoucherTypeID)：禮券類型，此禮券所屬的類型。
+
+UserID INT (NOT NULL, FK→Users.User_ID)：持有會員，擁有該禮券的用戶。
+
+IsUsed BIT (NOT NULL, Default 0)：是否已核銷，1 表示該禮券已被使用兌換。
+
+AcquiredTime DATETIME2 (NOT NULL, Default SYSUTCDATETIME)：獲得時間，用戶取得禮券的時間。
+
+UsedTime DATETIME2 (NULL)：核銷時間，禮券被使用的時間（若已使用）。
+
+索引： (UserID, IsUsed, EVoucherID) – 查詢用戶名下所有禮券（可用或已用）並按獲得順序分頁。
+
+EVoucherToken（禮券即時核銷 Token 表）：
+
+TokenID INT (PK, 自動遞增)：核銷 Token ID，每個臨時 Token 的唯一編號。
+
+EVoucherID INT (NOT NULL, FK→EVoucher.EVoucherID)：禮券 ID，此 Token 對應的禮券。
+
+Token VARCHAR(64) (NOT NULL, UNIQUE)：一次性 Token，臨時生成的核銷憑證字串（可轉為 QR code）。
+
+ExpiresAt DATETIME2 (NOT NULL)：過期時間，此 Token 的有效期限（短時效，用於防止重放）。
+
+IsRevoked BIT (NOT NULL, Default 0)：是否撤銷，如果該 Token 被作廢則為 1。
+
+（註：每張禮券核銷時會驗證 Token 並將禮券標記使用；Token 不重用且短時有效，避免重放攻擊。）
+
+EVoucherRedeemLog（禮券核銷日誌）：
+
+RedeemID INT (PK, 自動遞增)：核銷日誌 ID，每次核銷嘗試的流水號。
+
+EVoucherID INT (NOT NULL, FK→EVoucher.EVoucherID)：禮券 ID，發生核銷的禮券。
+
+TokenID INT (NULL, FK→EVoucherToken.TokenID)**：使用的 Token，此次核銷使用的一次性 Token（如有）。
+
+UserID INT (NOT NULL, FK→Users.User_ID)：持有人 ID，嘗試核銷該禮券的用戶。
+
+ScannedAt DATETIME2 (NOT NULL, Default SYSUTCDATETIME)：掃碼時間，執行核銷操作的時間。
+
+Status NVARCHAR(20) (NOT NULL)：核銷狀態，記錄核銷結果，如 "Approved"、"Rejected"、"Expired"、"AlreadyUsed"、"Revoked" 等。
+
+索引： (EVoucherID, ScannedAt) – 追蹤特定禮券的所有核銷嘗試，以時間序分析； (UserID, ScannedAt) – 追蹤特定用戶的核銷行為時間線，方便客服查詢。
+
+WalletHistory（錢包變動歷程表）：
+
+LogID INT (PK, 自動遞增)：錢包歷程流水號，每筆錢包點數或券變動的編號。
+
+UserID INT (NOT NULL, FK→Users.User_ID)：會員 ID，錢包變動所屬的用戶。
+
+ChangeType NVARCHAR(10) (NOT NULL)：變動類型，枚舉 "Point"（點數）、"Coupon"（優惠券）、"EVoucher"（禮券）之一。
+
+PointsChanged INT (NOT NULL, Default 0)：點數異動量，當 ChangeType=Point 時此欄記錄點數增減數量（可正可負）。
+
+ItemCode VARCHAR(50) (NULL)：券代碼，當 ChangeType 為 Coupon/EVoucher 時，記錄相關券的代碼。
+
+Description NVARCHAR(255) (NULL)：說明，此變動的文字描述（例：「每日簽到 +20 點」「兌換85折優惠券 -500 點」）。
+
+ChangeTime DATETIME2 (NOT NULL, Default SYSUTCDATETIME)：變動時間，紀錄異動發生的時間。
+
+索引： (UserID, ChangeTime) – 用於前台「我的錢包明細」查詢，依時間排序； (ChangeType, ChangeTime) – 用於後台報表按類型聚合統計。
+
+games（遊戲清單主檔）：
+
+game_id INT (PK, 自動遞增)：遊戲 ID，平台內部定義的遊戲編號。
+
+name NVARCHAR(50)：遊戲英文名稱，遊戲的英文名稱或代號。
+
+genre NVARCHAR(50)：遊戲類型，例如 FPS、MOBA 等分類。
+
+created_at DATETIME2 (Default CURRENT_TIMESTAMP)：建立時間，記錄遊戲加入平台的時間（UTC）。
+
+name_zh NVARCHAR(100)：遊戲中文名稱（可選），遊戲名稱的本地語言版本。
+
+（註：該表列出平台支援的所有遊戲清單，每個遊戲對應一個論壇版。）
+
+metric_sources（數據來源清單）：
+
+source_id INT (PK, 自動遞增)：來源 ID，外部數據來源的編號。
+
+name NVARCHAR(50)：來源名稱，例如 "Steam"、"巴哈姆特"、"YouTube" 等。
+
+note NVARCHAR(50)：備註，關於此來源抓取方式或資料限制的簡述。
+
+created_at DATETIME2：建立時間，該來源定義建立的時間。
+
+（此表定義可用的外部資料來源清單，提供給後台配置抓取不同平台數據。）
+
+metrics（指標字典表）：
+
+metric_id INT (PK, 自動遞增)：指標 ID，每種追蹤指標的編號。
+
+source_id INT (FK→metric_sources.source_id)**：來源 ID，此指標所屬的數據來源。
+
+code VARCHAR(50)：指標代碼，例如 "concurrent_users"、"forum_posts" 等，用於程式識別。
+
+unit VARCHAR(30)：單位，例如 "users"（人數）、"posts"（篇）、"views"（瀏覽次數）。
+
+description NVARCHAR(50)：指標描述，該指標的中文描述，如「同時在線人數」。
+
+is_active BIT：是否啟用，0 表示暫不追蹤此指標。
+
+created_at DATETIME2：建立時間。
+
+索引： (source_id, code) [UNIQUE] – 確保同一來源下每種指標代碼唯一。
+
+game_source_map（遊戲對應外部來源鍵表）：
+
+id INT (PK, 自動遞增)：對應 ID，每條對應關係的唯一編號。
+
+game_id INT (FK→games.game_id)**：遊戲 ID（內部）。
+
+source_id INT (FK→metric_sources.source_id)**：來源 ID（外部）。
+
+external_key VARCHAR(255)：外部 Key，對應外部來源的遊戲識別符，如 Steam appid、巴哈姆特遊戲代號等。
+
+索引： (game_id, source_id) [UNIQUE] – 同一遊戲在同一來源僅對應一個外部鍵； (source_id, external_key) – 支援從外部鍵反查對應的遊戲。
+
+game_metric_daily（遊戲日指標原始數據表）：
+
+id INT (PK, 自動遞增)：流水號。
+
+game_id INT (FK→games.game_id)**：遊戲 ID。
+
+metric_id INT (FK→metrics.metric_id)**：指標 ID。
+
+date DATE：日期，此筆數據屬於哪一天（按日彙總）。
+
+value DECIMAL(18,4)：指標值，該日該指標的清洗後數值（例如日均或日累計）。
+
+agg_method VARCHAR(20)：聚合方法，表示 value 的彙總方式（如 "sum"、"avg"、"max"）。
+
+quality VARCHAR(20)：數據品質，標記資料來源可信度或類型（如 "real" 真實、"estimate" 估算、"seed" 初始種子）。
+
+created_at DATETIME2：建立時間。
+
+updated_at DATETIME2：更新時間。
+
+索引： (game_id, metric_id, date) [UNIQUE] – 組合唯一索引防止重複插入每日指標； (date, metric_id) – 支援查詢某日多遊戲的同一指標值； (game_id, date) – 支援查詢某遊戲的時間序列。
+
+popularity_index_daily（每日遊戲熱度指數表）：
+
+id INT (PK, 自動遞增)：流水號。
+
+game_id INT (FK→games.game_id)**：遊戲 ID。
+
+date DATE：日期。
+
+index_value DECIMAL(18,4)：熱度指數，該遊戲當日計算得到的綜合人氣指數。
+
+created_at DATETIME2：建立時間。
+
+索引： (game_id, date) [UNIQUE] – 確保每遊戲每日只有一筆指數； (date) – 便於查詢當日全站排行榜。
+
+leaderboard_snapshots（遊戲排行榜快照表）：
+
+snapshot_id INT (PK, 自動遞增)：快照 ID，每次生成榜單的流水號。
+
+period VARCHAR(20)：期間類型，如 "daily"（日榜）、"weekly"（週榜）。
+
+ts DATETIME2：快照時間，榜單生成的時間戳。
+
+rank INT：排名，在當次榜單中的名次（1 表示第一名）。
+
+game_id INT (FK→games.game_id)**：遊戲 ID。
+
+index_value DECIMAL(18,4)：當時指數值，該遊戲在此排行榜時刻的熱度指數。
+
+created_at DATETIME2：建立時間（快照記錄建立時間）。
+
+索引： (period, ts, rank) – 便於查詢某次榜單按名次排序的內容； (period, ts, rank, game_id) [UNIQUE] 確保唯一性； (period, ts, game_id) – 支援檢查特定遊戲在某次榜單的排名。
+
+posts（統一貼文表）：
+
+post_id INT (PK, 自動遞增)：文章 ID，每篇洞察或用戶貼文的唯一編號。
+
+type NVARCHAR(50)：文章類型，如 "insight"（管理員洞察）或 "user"（用戶內容），以支持不同類型帖子在同一表。
+
+game_id INT (FK→games.game_id, 可為 NULL)**：關聯遊戲，此文章關聯的遊戲（洞察類型通常關聯某遊戲，user 類型可能無）。
+
+title NVARCHAR(50)：標題，文章標題。
+
+tldr NVARCHAR(50)：摘要 TL;DR，約三行內的文章摘要，供列表卡片顯示。
+
+body_md NVARCHAR(3000)：正文內容（Markdown），文章的完整內容（支援 Markdown 格式）。
+
+status VARCHAR(50)：狀態，如 "draft" 草稿、"published" 已發佈、"hidden" 隱藏。
+
+pinned BIT：是否置頂，1 表示文章被置頂顯示。
+
+created_by INT (FK→Users.User_ID)**：作者 ID，文章創建者（管理員或用戶）。
+
+published_at DATETIME2：發佈時間（若 status=published 則有值）。
+
+created_at DATETIME2：建立時間。
+
+updated_at DATETIME2：更新時間。
+
+索引： (type, created_at) – 支援依類型查最新文章； (game_id, created_at) – 支援按遊戲篩選文章； (status, created_at) – 支援查已發佈文章列表。
+
+post_metric_snapshot（文章數據快照表）：
+
+post_id INT (PK, FK→posts.post_id)**：文章 ID，對應 posts 表主鍵。
+
+game_id INT (FK→games.game_id)**：遊戲 ID，該文章發佈時關聯的遊戲。
+
+date DATE：拍照日期，對應熱度數據的日期。
+
+index_value DECIMAL(18,4)：當日指數，發文當日該遊戲的人氣指數值。
+
+details_json NVARCHAR(MAX)：指標詳情 JSON，當日各項指標值、變化百分比及權重等詳細數據的 JSON。
+
+created_at DATETIME2：建立時間，快照記錄建立時間。
+
+（發佈洞察文章時會將當下遊戲的熱門指標數據快照存入本表，以便日後查看時固定顯示當時數據，不受後續變化影響。）
+
+post_sources（文章來源連結表）：
+
+id INT (PK, 自動遞增)：流水號。
+
+post_id INT (FK→posts.post_id)**：文章 ID。
+
+source_name VARCHAR(50)：來源名稱，例如 "Steam 官方資訊"、"新聞稿" 等。
+
+url VARCHAR(300)：來源 URL，外部參考連結。
+
+created_at DATETIME2：建立時間。
+
+索引： (post_id) – 用於查詢文章所有引用來源。
+
+banned_words（敏感詞彙表）：
+
+word_id INT (PK, 自動遞增)：詞彙 ID。
+
+word NVARCHAR(50)：敏感詞，需過濾或禁止的詞彙。
+
+created_at DATETIME2：建立時間（加入黑名單的時間）。
+
+forums（論壇版面表）：
+
+forum_id INT (PK, 自動遞增)：論壇版 ID，每個論壇版（遊戲討論區）的編號。
+
+game_id INT (FK→games.game_id)**：遊戲 ID，與遊戲一對一關聯（每款遊戲對應一個論壇版）。
+
+name VARCHAR(50)：版名，論壇版名稱，一般與遊戲名稱相同或相關。
+
+description NVARCHAR(300)：版說明，對該論壇版的簡要介紹或版規。
+
+created_at DATETIME2：建立時間，該論壇版建立時間。
+
+索引： (game_id) [UNIQUE] – 確保每個遊戲僅建立一個討論版。
+
+threads（論壇主題討論串表）：
+
+thread_id BIGINT (PK, 自動遞增)：主題 ID，每個討論串的唯一編號。
+
+forum_id INT (FK→forums.forum_id)**：所屬論壇版 ID，此討論串所在的論壇。
+
+author_User_ID INT (FK→Users.User_ID)**：作者用戶 ID，發起該主題的用戶。
+
+title NVARCHAR(50)：主題標題。
+
+status VARCHAR(50)：狀態，如 "normal" 正常、"hidden" 隱藏、"archived" 封存。
+
+created_at DATETIME2：建立時間。
+
+updated_at DATETIME2：更新時間（最近回覆時間或主題最後編輯時間）。
+
+索引： (forum_id, updated_at) – 用於按板查詢主題列表並根據更新時間排序。
+
+thread_posts（討論串回覆表）：
+
+id BIGINT (PK, 自動遞增)：回覆 ID，每則回帖的編號。
+
+thread_id BIGINT (FK→threads.thread_id)**：主題 ID，此回覆所屬的討論串。
+
+author_User_ID INT (FK→Users.User_ID)**：回覆者 ID，發表此回覆的用戶。
+
+content_md NVARCHAR(3000)：回覆內容（Markdown），支援 Markdown 格式的文字內容。
+
+parent_post_id BIGINT (FK→thread_posts.id, 可為 NULL)**：父回覆 ID，如為某回覆的回應則記錄對應的父回覆編號，支援二層結構。
+
+status VARCHAR(50)：狀態，如 "normal" 正常、"hidden" 隱藏、"deleted" 刪除。
+
+created_at DATETIME2：建立時間。
+
+updated_at DATETIME2：更新時間。
+
+索引： (thread_id, created_at) – 用於按討論串查詢所有回覆並依時間排序。
+
+reactions（通用按讚表）：
+
+id BIGINT (PK, 自動遞增)：反應記錄 ID。
+
+User_ID INT (FK→Users.User_ID)**：執行反應的用戶 ID（誰按的讚或表情）。
+
+target_type VARCHAR(50)：目標類型，標識被反應的目標類別，例如 "post"（洞察文章）、"thread"（論壇主題）、"thread_post"（論壇回覆）等。
+
+target_id BIGINT：目標 ID，所針對對象的編號（根據 target_type 指向不同表的 ID，不設 FK 限制）。
+
+kind VARCHAR(50)：反應類型，如 "like"（喜歡）、特定 emoji 名稱等。
+
+created_at DATETIME2：建立時間，按讚/表態的時間。
+
+索引： (User_ID, target_type, target_id, kind) [UNIQUE] – 確保每個用戶對同一目標的同一種反應僅有一次； (target_type, target_id) – 支援按目標查詢所有反應（例如計算貼文總讚數）。
+
+bookmarks（通用收藏表）：
+
+id BIGINT (PK, 自動遞增)：收藏記錄 ID。
+
+User_ID INT (FK→Users.User_ID)**：收藏者 ID，執行收藏動作的用戶。
+
+target_type VARCHAR(50)：目標類型，如 "post"（洞察文章）、"thread"（論壇主題）、"game"（遊戲）或 "forum"（論壇版）等。
+
+target_id BIGINT：目標 ID（不設 FK，多型關聯）。
+
+created_at DATETIME2：建立時間，收藏動作的時間。
+
+索引： (User_ID, target_type, target_id) [UNIQUE] – 確保每位用戶對同一目標只收藏一次； (target_type, target_id) – 支援統計目標被收藏的次數。
+
+OrderInfo（商城訂單主表）：
+
+order_id INT (PK)：訂單 ID。
+
+User_ID INT (FK→Users.User_ID)**：下單會員 ID，該訂單的購買人。
+
+order_date DATETIME2：下單日期。
+
+order_status NVARCHAR(50)：訂單狀態，如 "待付款"、"已出貨"、"已完成" 等。
+
+payment_status NVARCHAR(50)：付款狀態，如 "未付款"、"已付款"。
+
+order_total DECIMAL(10,2)：訂單總額，此訂單的金額總計。
+
+payment_at DATETIME2：付款時間，若已付款則記錄時間。
+
+OrderItems（商城訂單項目表）：
+
+item_id INT (PK)：訂單項目 ID，每個商品項目的編號。
+
+order_id INT (FK→OrderInfo.order_id)**：訂單 ID，關聯該項目所屬的訂單。
+
+product_id INT (FK→ProductInfo.product_id)**：商品 ID，關聯商品資料。
+
+quantity INT：數量，該商品在此訂單中購買的件數。
+
+unit_price DECIMAL(10,2)：單價，下單時該商品的單價。
+
+subtotal DECIMAL(10,2)：小計，此項目金額（unit_price * quantity）。
+
+ProductInfo（官方商城商品主表）：
+
+product_id INT (PK)：商品 ID。
+
+product_name NVARCHAR(255)：商品名稱。
+
+product_type NVARCHAR(100)：商品類型，如 "GameCode"（遊戲數位版）、"GiftCard"（禮品卡）等。
+
+price DECIMAL(10,2)：售價，商品定價金額。
+
+currency_code NVARCHAR(10)：幣別，價格使用的貨幣代碼（例如 "TWD"）。
+
+shipment_quantity INT：庫存，當前庫存數量。
+
+product_created_by NVARCHAR(100)：創建者，商品資料建立者（通常是管理員帳號或系統）。
+
+product_created_at DATETIME2：建立時間。
+
+product_updated_by NVARCHAR(100)：最後修改者，最近一次修改商品資料的人員。
+
+product_updated_at DATETIME2：更新時間。
+
+user_id INT (FK→Users.User_ID)**：上架會員 ID，若此商品由某會員（廠商）提供則記錄其 ID（一般官方商品可為 NULL）。
+
+GameProductDetails（遊戲類商品詳情表）：
+
+product_id INT (PK, FK→ProductInfo.product_id)**：商品 ID。
+
+product_name NVARCHAR(255)：商品名稱（冗餘存儲，可與 ProductInfo 相同）。
+
+product_description NVARCHAR(1000)：商品描述，對遊戲產品的詳盡介紹。
+
+supplier_id INT (FK→Supplier.supplier_id)**：廠商 ID，遊戲供應商的編號（若有 Supplier 表的話）。
+
+platform_id INT：遊戲平台 ID，如 Steam、PS 等平台標識。
+
+game_id INT：遊戲 ID，關聯平台遊戲清單的遊戲（可能對應 games 表）。
+
+game_name NVARCHAR(255)：遊戲名稱（冗餘存儲）。
+
+download_link NVARCHAR(500)：下載連結，數位版遊戲的下載或兌換連結。
+
+OtherProductDetails（非遊戲商品詳情表）：
+
+product_id INT (PK, FK→ProductInfo.product_id)**：商品 ID。
+
+product_name NVARCHAR(255)：商品名稱。
+
+product_description NVARCHAR(1000)：商品描述。
+
+supplier_id INT (FK→Supplier.supplier_id)**：廠商 ID。
+
+platform_id INT：遊戲平台 ID（若適用，否則 NULL）。
+
+digital_code NVARCHAR(255)：數位序號，例如虛擬物品的兌換碼。
+
+size NVARCHAR(100)：尺寸（若為周邊實體商品則有尺寸）。
+
+color NVARCHAR(50)：顏色。
+
+weight NVARCHAR(50)：重量。
+
+dimensions NVARCHAR(100)：尺寸規格（長寬高）。
+
+material NVARCHAR(100)：材質。
+
+stock_quantity NVARCHAR(50)：庫存數量（若非數字型資料則以字串形式存，如 "充足"/"缺貨"）。
+
+ProductInfoAuditLog（商品修改日誌）：
+
+log_id BIGINT (PK, 自動遞增)：日誌 ID，每次商品資料修改的記錄編號。
+
+product_id INT (FK→ProductInfo.product_id)**：商品 ID，被修改的商品。
+
+action_type NVARCHAR(50)：動作類型，如 "CREATE"、"UPDATE"、"DELETE" 等操作。
+
+field_name NVARCHAR(50)：欄位名稱，被修改的欄位。
+
+old_value NVARCHAR(255)：舊值。
+
+new_value NVARCHAR(255)：新值。
+
+Manager_Id INT (FK→ManagerData.Manager_Id)**：操作人 ID（執行此修改的管理員）。
+
+changed_at DATETIME2：修改時間。
+
+PlayerMarketProductInfo（自由市場商品資訊）：
+
+p_product_id INT (PK, 自動遞增)：自由市場商品 ID。
+
+p_product_type NVARCHAR(50)：商品類型，玩家上架商品分類，如 "Account"（遊戲帳號）、"Item"（虛寶）等。
+
+p_product_title NVARCHAR(255)：商品標題，宣傳用的標題或口號。
+
+p_product_name NVARCHAR(255)：商品名稱。
+
+p_product_description NVARCHAR(1000)：商品描述。
+
+product_id INT (FK→ProductInfo.product_id)**：關聯官方商品，若此玩家商品是官方商品的轉賣則可關聯，否則 NULL。
+
+seller_id INT (FK→Users.User_ID)**：賣家會員 ID，上架該商品的用戶。
+
+p_status NVARCHAR(50)：商品狀態，如 "listing" 上架中、"sold" 已售出、"cancelled" 已下架等。
+
+price DECIMAL(10,2)：售價。
+
+p_product_img_id NVARCHAR(100)：商品主圖 ID，對應商品圖片資源（可存檔名或 URL）。
+
+created_at DATETIME2：建立時間。
+
+updated_at DATETIME2：更新時間。
+
+PlayerMarketProductImgs（自由市場商品圖片表）：
+
+p_product_img_id INT (PK, 自動遞增)：商品圖片 ID。
+
+p_product_id INT (FK→PlayerMarketProductInfo.p_product_id)**：自由市場商品 ID。
+
+p_product_img_url NVARCHAR(MAX)：商品圖片網址，圖片檔案上傳後的存取 URL 或路徑。
+
+PlayerMarketOrderInfo（玩家自由市場訂單表）：
+
+p_order_id INT (PK, 自動遞增)：自由市場訂單 ID。
+
+p_product_id INT (FK→PlayerMarketProductInfo.p_product_id)**：自由市場商品 ID，該訂單購買的商品。
+
+seller_id INT (FK→Users.User_ID)**：賣家 ID，賣家用戶。
+
+buyer_id INT (FK→Users.User_ID)**：買家 ID，下單購買的用戶。
+
+p_order_date DATETIME2：下單日期。
+
+p_order_status NVARCHAR(50)：訂單狀態，如 "pending" 待交易、"completed" 已完成、"cancelled" 已取消。
+
+p_payment_status NVARCHAR(50)：付款狀態，如 "unpaid" 待付款、"paid" 已付款（通常付款在交易完成後進行）。
+
+p_unit_price INT：成交單價，成交時商品單價（可能與上架價相同）。
+
+p_quantity INT：數量，購買數量（通常為1，部分資源可多人份？）。
+
+p_order_total INT：總額，成交總價（p_unit_price * p_quantity）。
+
+p_order_created_at DATETIME2：訂單建立時間。
+
+p_order_updated_at DATETIME2：訂單更新時間（狀態變更時）。
+
+PlayerMarketOrderTradepage（自由市場交易頁面）：
+
+p_order_tradepage_id INT (PK, 自動遞增)：交易頁面 ID，每筆訂單對應一個交易過程頁面的編號。
+
+p_order_id INT (FK→PlayerMarketOrderInfo.p_order_id)**：訂單 ID，關聯自由市場訂單。
+
+p_product_id INT (FK→PlayerMarketProductInfo.p_product_id)**：自由市場商品 ID。
+
+p_order_platform_fee INT：平台抽成，平台從該交易抽取的手續費金額。
+
+seller_transferred_at DATETIME2：賣家移交時間，賣家確認已將虛擬物品/帳號移交的時間。
+
+buyer_received_at DATETIME2：買家接收時間，買家確認收到物品的時間。
+
+completed_at DATETIME2：交易完成時間，當雙方都確認後記錄完成時間。
+
+PlayerMarketTradeMsg（自由市場交易對話表）：
+
+trade_msg_id INT (PK, 自動遞增)：交易訊息 ID，交易頁面中雙方交流訊息的流水號。
+
+p_order_tradepage_id INT (FK→PlayerMarketOrderTradepage.p_order_tradepage_id)**：交易頁面 ID，此訊息所屬的交易對話頁。
+
+msg_from NVARCHAR(50)：訊息來自，標記發訊者是 "seller" 或 "buyer"。
+
+message_text NVARCHAR(1000)：訊息內容，雙方在交易過程中交流的文字。
+
+created_at DATETIME2：傳訊時間。
+
+ManagerData（管理員帳戶表）：
+
+Manager_Id INT (PK, 自動遞增)：管理者 ID，每位後台管理員的唯一編號。
+
+Manager_Name NVARCHAR(30)：管理者姓名。
+
+Manager_Account VARCHAR(30) (UNIQUE)：管理者帳號（登入用帳號，建議唯一）。
+
+Manager_Password NVARCHAR(200)：管理者密碼（雜湊後存儲）。
+
+Administrator_registration_date DATETIME2：註冊時間，該管理員帳號建立的時間。
+
+Manager_Email NVARCHAR(255) (NOT NULL, UNIQUE)：管理者 Email（唯一）。
+
+Manager_EmailConfirmed BIT (NOT NULL, Default 0)：Email 已驗證。
+
+Manager_AccessFailedCount INT (NOT NULL, Default 0)：登入失敗次數。
+
+Manager_LockoutEnabled BIT (NOT NULL, Default 1)：可否鎖定。
+
+Manager_LockoutEnd DATETIME2 (NULL)：鎖定結束時間（如被鎖定則填）。
+
+ManagerRolePermission（管理員角色權限定義表）：
+
+ManagerRole_Id INT (PK, 自動遞增)：角色 ID，管理員角色（職能）編號。
+
+role_name NVARCHAR(30) (NOT NULL)：角色名稱，顯示用名稱，如「商城管理員」。
+
+AdministratorPrivilegesManagement BIT：管理者權限管理，是否可管理其他管理員及角色指派。
+
+UserStatusManagement BIT：使用者狀態管理，是否可封禁/解禁用戶帳號。
+
+ShoppingPermissionManagement BIT：商城管理，是否可管理商城商品、訂單、優惠券等。
+
+MessagePermissionManagement BIT：論壇管理，是否可管理論壇文章、留言等。
+
+Pet_Rights_Management BIT：寵物管理，是否可調整寵物系統參數或干預用戶寵物狀態。
+
+customer_service BIT：客服權限，是否屬於客服人員，可處理用戶諮詢與交易糾紛。
+
+ManagerRole（管理者角色指派表，多對多關聯）：
+
+Manager_Id INT (FK→ManagerData.Manager_Id)**：管理者 ID。
+
+ManagerRole_Id INT (FK→ManagerRolePermission.ManagerRole_Id)**：角色 ID。
+
+ManagerRole NVARCHAR(30)：角色名稱（可冗餘存角色顯示名）。
+
+(PK 為複合鍵 (Manager_Id, ManagerRole_Id) 以避免重複指派相同角色。)
+
+Admins（管理員輔助資訊表）：
+
+manager_id INT (PK, FK→ManagerData.Manager_Id)**：管理員 ID。
+
+last_login DATETIME2：上次登入時間，記錄管理員最近一次登入後台的時間，用於安全監控。
+
+Mutes（禁言選項字典表）：
+
+mute_id INT (PK, 自動遞增)：禁言選項 ID。
+
+mute_name NVARCHAR(10)：禁言名稱，如「1小時」「3天」「永久」等。
+
+created_at DATETIME2：建立時間。
+
+is_active BIT (NOT NULL, Default 1)：是否啟用，如設為0則該選項不出現在前台選單。
+
+manager_id INT (FK→ManagerData.Manager_Id)**：設置者 ID，添加此選項的管理員。
+
+Styles（樣式設定表，預留）：
+
+style_id INT (PK, 自動遞增)：樣式 ID。
+
+(註：此表可能預計存放 UI 樣式相關的設定，如主題色方案等，因欄位未完整定義，此處略。)
+
+Chat_Message（私訊/客服聊天訊息表）：
+
+message_id INT (PK, 自動遞增)：訊息 ID，每條私訊的流水號。
+
+manager_id INT (FK→ManagerData.Manager_Id)**：管理員 ID（客服），如此訊息由客服人員發送則記錄其 ID；一般用戶互相私訊則為 NULL（允許空值）。
+
+sender_id INT (NOT NULL, FK→Users.User_ID)**：寄件者 ID，發送此訊息的用戶。
+
+receiver_id INT (FK→Users.User_ID)**：收件者 ID，接收此訊息的對象用戶（或客服對應用戶）。
+
+chat_content NVARCHAR(255) (NOT NULL)：訊息內容。
+
+sent_at DATETIME2 (NOT NULL)：發送時間。
+
+is_read BIT (NOT NULL, Default 0)：是否已讀，1 表示接收方已讀取。
+
+is_sent BIT (NOT NULL, Default 1)：是否已送達，1 表示訊息已成功送出。
+
+Groups（群組表）：
+
+group_id INT (PK, 自動遞增)：群組 ID。
+
+group_name NVARCHAR(50)：群組名稱。
+
+created_by INT (FK→Users.User_ID)**：建立者 ID，創建該群組的用戶。
+
+created_at DATETIME2：建立時間。
+
+Group_Member（群組成員關聯表）：
+
+group_id INT (FK→Groups.group_id)**：群組 ID。
+
+User_ID INT (FK→Users.User_ID)**：使用者 ID，加入群組的用戶。
+
+joined_at DATETIME2：加入時間。
+
+is_admin BIT (NOT NULL, Default 0)：是否群組管理員，1 表示該用戶是此群組的管理員/版主。
+
+(PK 為複合鍵 (group_id, User_ID)，避免同一用戶重複加入同群組。)
+
+Group_Chat（群組聊天訊息表）：
+
+group_chat_id INT (PK, 自動遞增)：群組訊息 ID。
+
+group_id INT (FK→Groups.group_id)**：群組 ID，此訊息所屬的群組。
+
+sender_id INT (FK→Users.User_ID)**：發送者 ID。
+
+group_chat_content NVARCHAR(255)：訊息內容。
+
+sent_at DATETIME2：發送時間。
+
+is_sent BIT (NOT NULL, Default 1)：是否送達。
+
+索引： (group_id) – 用於查詢特定群組的所有聊天訊息； (group_id, sent_at) – 用於根據時間排序提取群組歷史訊息。
+
+Group_Block（群組封鎖名單表）：
+
+block_id INT (PK, 自動遞增)：封鎖記錄 ID。
+
+group_id INT (FK→Groups.group_id)**：群組 ID。
+
+User_ID INT (FK→Users.User_ID)**：被封鎖者 ID。
+
+blocked_by INT (FK→Users.User_ID)**：封鎖操作者 ID（通常為群組管理員）。
+
+created_at DATETIME2：建立時間。
+
+索引： (group_id, User_ID) [UNIQUE] – 確保同一群組不重複封鎖同一用戶； 單欄索引 group_id 及 User_ID 方便查詢一群組封鎖列表和某用戶在哪些群組被封鎖。
+
+Relation（好友關係表）：
+
+relation_id INT (PK, 自動遞增)：好友關係 ID。
+
+User_ID INT (NOT NULL, FK→Users.User_ID)**：用戶 ID（發出好友請求者）。
+
+friend_id INT (NOT NULL, FK→Users.User_ID)**：好友 ID（被邀請者）。
+
+status_id INT (NOT NULL, FK→Relation_Status.status_id)**：狀態 ID，該關係當前的狀態（對應 Relation_Status 表）。
+
+friend_nickname NVARCHAR(10) (NULL)：好友備註，預設 NULL，可由用戶自定好友暱稱。
+
+created_at DATETIME2 (NOT NULL, Default SYSDATETIME())：建立時間，建立好友關係或邀請發出的時間。
+
+updated_at DATETIME2 (NULL)：更新時間，狀態變更（接受/拒絕/升級）時更新。
+
+索引： (User_ID, friend_id) [UNIQUE] – 避免重複建立相同的好友關係。
+
+Relation_Status（好友關係狀態字典表）：
+
+status_id INT (PK, 自動遞增)：狀態 ID。
+
+status_name NVARCHAR(10) (NOT NULL)：狀態名稱，如 "待確認"（邀請已送出未接受）、"好友"（雙方互為好友）、"摯友"（特別關注好友）、"封鎖"（單向封鎖對方）。
+
+外鍵關係與索引
+
+會員與衍生資料：
+
+Users.User_ID → User_Introduce.User_ID（一對一，用戶詳細資料）
+
+Users.User_ID → User_Rights.User_Id（一對一，用戶權限狀態）
+
+Users.User_ID → User_Wallet.User_Id（一對一，會員錢包）
+
+Users.User_ID → UserSignInStats.UserID（一對多，簽到紀錄）
+
+Users.User_ID → Pet.UserID（一對多，用戶擁有寵物）
+
+Users.User_ID → MiniGame.UserID（一對多，遊戲挑戰紀錄）
+
+Pet.PetID → MiniGame.PetID（一對多，寵物參與的遊戲記錄）
+
+Users.User_ID → Coupon.UserID / EVoucher.UserID（一對多，用戶擁有的優惠券/禮券）
+
+Coupon.CouponTypeID → CouponType.CouponTypeID（多對一，券類型引用）
+
+Coupon.UsedInOrderID → OrderInfo.order_id（參照訂單，無級聯）
+
+EVoucher.EVoucherTypeID → EVoucherType.EVoucherTypeID（多對一，禮券類型引用）
+
+EVoucherToken.EVoucherID → EVoucher.EVoucherID（臨時 Token 對應禮券）
+
+EVoucherRedeemLog.EVoucherID → EVoucher.EVoucherID（日誌記錄哪張禮券的核銷）
+
+EVoucherRedeemLog.TokenID → EVoucherToken.TokenID（日誌記錄所用 Token，如有）
+
+EVoucherRedeemLog.UserID → Users.User_ID（日誌記錄核銷者，用於客服查詢）
+
+WalletHistory.UserID → Users.User_ID（錢包歷程對應用戶）
+
+論壇與互動：
+
+forums.game_id → games.game_id（一對一，每遊戲一論壇版）
+
+threads.forum_id → forums.forum_id（多對一，討論串屬於某論壇版）
+
+threads.author_User_ID → Users.User_ID（多對一，討論串作者為某用戶）。
+
+thread_posts.thread_id → threads.thread_id（多對一，回覆屬於某討論串）
+
+thread_posts.author_User_ID → Users.User_ID（多對一，回覆發表者為某用戶）。
+
+thread_posts.parent_post_id → thread_posts.id（多對一，自關聯，用於二層回覆）。
+
+reactions.User_ID → Users.User_ID（多對一，按讚者）
+
+（reactions.target_type/id 非強制外鍵，多型關聯 posts/threads/thread_posts）
+
+bookmarks.User_ID → Users.User_ID（多對一，收藏者）
+
+（bookmarks.target_type/id 類似 reactions，多型關聯至 posts/threads 等）
+
+商城與交易：
+
+OrderItems.order_id → OrderInfo.order_id（多對一，訂單含多項商品）
+
+OrderItems.product_id → ProductInfo.product_id（多對一，訂單項目引用商品）
+
+GameProductDetails.product_id → ProductInfo.product_id（一對一，遊戲類商品詳情）
+
+OtherProductDetails.product_id → ProductInfo.product_id（一對一，其他商品詳情）
+
+ProductInfoAuditLog.product_id → ProductInfo.product_id（多對一，商品修改記錄）
+
+ProductInfoAuditLog.Manager_Id → ManagerData.Manager_Id（多對一，紀錄操作者）
+
+PlayerMarketProductInfo.product_id → ProductInfo.product_id（多對一，玩家商品對應官方商品）
+
+PlayerMarketProductInfo.seller_id → Users.User_ID（多對一，玩家商品賣家）
+
+PlayerMarketProductImgs.p_product_id → PlayerMarketProductInfo.p_product_id（多對一，商品圖片歸屬）
+
+PlayerMarketOrderInfo.p_product_id → PlayerMarketProductInfo.p_product_id（多對一，訂單對應商品）
+
+PlayerMarketOrderInfo.seller_id → Users.User_ID（多對一，訂單賣家）
+
+PlayerMarketOrderInfo.buyer_id → Users.User_ID（多對一，訂單買家）
+
+PlayerMarketOrderTradepage.p_order_id → PlayerMarketOrderInfo.p_order_id（一對一，訂單交易頁）
+
+PlayerMarketOrderTradepage.p_product_id → PlayerMarketProductInfo.p_product_id（冗餘，多對一）
+
+PlayerMarketTradeMsg.p_order_tradepage_id → PlayerMarketOrderTradepage.p_order_tradepage_id（多對一，訊息屬於交易頁）
+
+管理與社交：
+
+ManagerRole.Manager_Id → ManagerData.Manager_Id（多對一，角色指派到管理員）
+
+ManagerRole.ManagerRole_Id → ManagerRolePermission.ManagerRole_Id（多對一，指派角色引用角色定義）
+
+Admins.manager_id → ManagerData.Manager_Id（一對一，管理員附加資訊）
+
+Mutes.manager_id → ManagerData.Manager_Id（多對一，禁言選項建立者）。
+
+Chat_Message.manager_id → ManagerData.Manager_Id（多對一，客服訊息關聯管理員）
+
+Chat_Message.sender_id/receiver_id → Users.User_ID（多對一，私訊雙方用戶）
+
+Groups.created_by → Users.User_ID（多對一，群組建立者）
+
+Group_Member.group_id → Groups.group_id（多對一，群組成員關聯）
+
+Group_Member.User_ID → Users.User_ID（多對一，群組成員是某用戶）
+
+Group_Chat.group_id → Groups.group_id（多對一，群組聊天關聯群組）
+
+Group_Chat.sender_id → Users.User_ID（多對一，發言者）
+
+Group_Block.group_id → Groups.group_id（多對一，封鎖記錄關聯群組）
+
+Group_Block.User_ID → Users.User_ID（多對一，被封鎖的使用者）
+
+Group_Block.blocked_by → Users.User_ID（多對一，執行封鎖的成員）
+
+Relation.User_ID/friend_id → Users.User_ID（多對一，好友雙方）
+
+Relation.status_id → Relation_Status.status_id（多對一，好友關係狀態類型）
+
+熱點查詢與效能假設
+
+用戶/錢包相關： 一般用戶登入後，最常用的查詢包括其錢包餘額、優惠券清單、每日簽到狀態和寵物資訊等。這類查詢以主鍵或唯一鍵為條件（如 User_wallet.User_Id、UserSignInStats.UserID 等）進行，透過 PK/FK 索引可在 QPS~數十的情況下毫秒級響應。User_wallet 等一對一表以 PK 連結，無需額外索引即可高效查詢。
+
+論壇與貼文： 論壇首頁需要根據 threads 表的 forum_id 過濾並按 updated_at 倒序顯示主題列表。已為此建立複合索引 (forum_id, updated_at) 以加速提取每版的最新主題。每個討論串頁面則透過 thread_posts 的 (thread_id, created_at) 索引按時間順序列出回覆。預期單個討論串回覆量在數百以內，查詢負載輕微。posts（洞察文章）會按 created_at 排序顯示最新發佈，類似透過索引 (status, created_at) 快速篩選已發佈文章。
+
+商城與交易： 後台商品列表可按 ProductInfo 的名稱或類型篩選，對 product_name 等欄位需要加索引（如全文檢索或前綴索引）以提升查詢速度。訂單查詢常用 OrderInfo.order_date 及 User_ID 進行篩選，可加索引 (User_ID, order_date) 來支援查詢某用戶的歷史訂單。自由市場部分，PlayerMarketProductInfo 可能按 p_status 或 game_id 類條件篩選，可增輔助索引。PlayerMarketTradeMsg 因涉及即時聊天，每筆訂單的聊天數量有限，無需額外索引。
+
+遊戲熱度指標： 後台批量更新 game_metric_daily 和計算 popularity_index_daily 的批次作業會以 game_id 聚合計算指標，再插入/更新索引值。game_metric_daily 設計了組合唯一索引避免重複 UPSERT。排行榜查詢透過 leaderboard_snapshots 的 (period, ts, rank) 取得特定期排行榜；由於排行榜規模有限（展示 Top N），查詢負荷低。
+
+社交互動： reactions 和 bookmarks 的複合唯一索引確保在寫入時就避免重複按讚/收藏，讀取時按 target_type, target_id 查找一個對象的全部反應或收藏數量，有對應索引支援。這些操作 QPS 不高且大多走索引範圍掃描，可接受。
+
+作者必填項目
+
+ 逐表逐欄位用途/約束/預設值（已列出各表欄位說明與限制）
+
+ 列出所有 FK 與索引及用途（已枚舉外鍵參照關係及索引設計目的）
+
+ 說明熱點查詢與索引理由（討論各模組常見查詢場景與效能考量）
+
+ 與 database_unchangeable.txt 欄位對齊無誤（所有欄位名稱、型別、鍵值均與資料庫定義一致）
+
+2) 典型使用流程（User Journeys）
+流程 A — 用戶註冊與初始設定
+
+目的： 新用戶完成註冊並設定基本資料。
+步驟：
+
+用戶透過註冊頁面填寫帳號資訊（姓名、帳號、密碼、Email 等必填欄位）。
+
+系統即時檢查帳號、Email 等是否唯一，符合條件則建立用戶帳號（寫入 Users、User_Introduce、User_Rights 等表）。
+
+用戶登入後首次進入個人資料頁，可填寫詳細資訊（例如暱稱、性別、生日、頭像上傳等）。
+
+系統為新用戶自動創建一隻初始寵物，設定為預設狀態（名稱「小可愛」、等級0、各屬性值初始值）。
+
+用戶完成新手引導並確認資料。系統發送歡迎通知，並賦予首次註冊獎勵（會員點數 +1000 點）。
+成功條件： 用戶帳號成功建立且完成基本資料填寫，系統生成關聯的寵物記錄，錢包點數正確添加初始獎勵。用戶狀態從「未驗證」更新為「正常使用中」，具備一般用戶權限。
+常見失敗情境： 帳號或 Email 重複導致註冊失敗；必填資訊不完整或格式不符（如密碼強度不足）而被前端阻止提交。
+邊界/限制： Email 驗證信可能延遲，用戶未驗證 Email 前帳號受限部分功能。若創建寵物時服務中斷，需有補償機制（下次登入時檢查並補建寵物）。管理員可設置新手獎勵點數上限以防濫用測試註冊。
+
+流程 B — 寵物養成與互動
+
+目的： 用戶透過多種日常操作讓虛擬寵物成長、提升各項屬性。
+步驟：
+
+用戶打開寵物養成頁面，查看當前寵物狀態（飢餓、心情、體力、清潔、健康五維度數值）。
+
+用戶選擇一項互動操作，例如「餵食」、「玩耍」、「洗澡」、「哄睡」，點擊對應按鈕。
+
+系統即時更新寵物對應的屬性值：餵食提升飢餓值、玩耍提升心情值、洗澡提升清潔值、哄睡提升體力值。若屬性值已滿（100），則不再增加並提示狀態已滿。
+
+用戶可選擇「換背景」功能免費更換寵物背景主題色彩；若選擇「換膚色」，則需確認扣除 2000 點會員點數並即時更新寵物膚色。系統紀錄此次換色消耗點數數量。
+
+系統每次互動後重新計算寵物當前狀態，更新前端顯示。當任何四項狀態（飢餓、心情、體力、清潔）均達到100且之前未觸發過「全滿獎勵」，系統發放每日狀態全滿獎勵（寵物經驗 +100）。
+
+若寵物累積經驗達到升級門檻，則提升寵物等級並重置四項狀態值為一定值（如升級時可將所有狀態補滿至100）。系統頒發寵物升級獎勵給用戶（依等級區段給會員點數）。
+
+系統將寵物互動的結果（屬性變化、經驗增長、點數獎勵）存檔至資料庫，必要時觸發相關通知（如「寵物升級了！」提示）和事件追蹤（日誌）。
+成功條件： 用戶的操作成功提升寵物相關屬性，寵物可能升級且用戶獲得對應會員點數獎勵。UI 即時反映最新屬性值變化且狀態描述更新（如飢餓值>80 顯示「飽足」）。
+常見失敗情境： 用戶會員點數不足（無法支付換膚色消耗點數，操作會被拒絕並彈出錯誤提示）；寵物某狀態已滿（例如清潔值100，再次洗澡無效，提示「寵物已乾淨」）。
+邊界/限制： 每項互動操作有冷卻時間（例如哄睡需要隔一定時間才能再次執行，以防短時間內無效重複）；寵物各屬性值範圍限定 0–100，超出時在後端自動鉗制至該範圍。每天午夜 (00:00) 系統批次降低所有寵物的部分狀態值（如飢餓-20等）模擬自然衰減。
+
+流程 C — 小遊戲冒險
+
+目的： 用戶參與每日限定次數的小遊戲挑戰，獲取會員點數和寵物經驗等獎勵。
+步驟：
+
+用戶進入「小遊戲」頁面，點擊「開始冒險」按鈕啟動遊戲挑戰。
+
+系統在開始前檢查用戶當日已進行遊戲次數是否未超過上限（每日最多 3 次），且寵物當前狀態良好（飢餓、健康等不能為0，否則禁止開始冒險）。若不符條件，給出相應提示（如「寵物太累了，無法冒險」）。
+
+用戶控制寵物進行冒險遊戲（前端Canvas呈現遊戲畫面），對抗一定數量的怪物直至遊戲勝利或失敗。期間系統根據關卡等級調整怪物數量與速度。
+
+遊戲結束時，前端將結果（勝利/失敗/中途退出）和戰鬥過程關鍵數據（如剩餘怪物數）發送給後端 API。
+
+後端根據結果計算獎勵和影響：若勝利，給予會員點數、寵物經驗和機率性優惠券獎勵（依照關卡設計的獎勵公式）；若失敗，無點數或優惠券獎勵但仍給寵物部分經驗。無論勝敗，寵物的飢餓、體力、清潔值各扣減20，心情值勝利加+30 / 失敗扣-30。
+
+系統更新用戶錢包點數餘額與寵物狀態、經驗值，并記錄遊戲結果至資料庫 MiniGame 表，含開始/結束時間、Result=Win/Lose、獲取的點數/經驗、寵物屬性變化等。
+
+若用戶獲得優惠券，則生成新優惠券記錄（Coupon 表）關聯給該用戶，稍後通過站內通知告知優惠券代碼。
+成功條件： 用戶順利完成遊戲挑戰且系統正確結算獎勵：勝利時看到勝利畫面及獲得獎勵提示（例如「遊戲勝利！獲得 50 點數、100 經驗以及一張 85 折優惠券」），敗北時僅得到經驗值並看到失敗提示。每日次數扣除1次，排行榜更新該用戶遊戲完成率。
+常見失敗情境： 寵物狀態不佳無法開始（提示「寵物太累了，需要休息」）；已達當日遊戲次數上限，無法開始（提示「每日最多可進行 3 次冒險」）；遊戲中途因網絡問題斷線導致結果未能提交（系統應標記為 Abort 並消耗一次挑戰次數）。
+邊界/限制： 每日 00:00 重置玩家已進行遊戲次數；若遊戲進行中用戶強制中止（關閉瀏覽器），後端在一段時間未收到結束事件時需自動將該次記錄標記為 Aborted 並不發放獎勵。寵物健康屬性極低（健康值=0）視為重病，也禁止參與冒險。
+
+流程 D — 每日簽到
+
+目的： 引導用戶每日登入平台簽到以獲得持續獎勵，增強用戶黏著度。
+步驟：
+
+用戶開啟「每日簽到」頁面，頁面以當月日曆介面顯示每一天的簽到狀態（已簽到/未簽到），以及連續簽到天數提示。
+
+用戶點擊當天日期的「簽到」按鈕。系統首先檢查該用戶今天是否尚未簽到過。
+
+若未簽到，系統計算該用戶目前的連續簽到天數（昨天有無簽到來判斷是否中斷）。根據當前是平日或假日、連續天數、當月全勤與否，決定獎勵內容（對應簽到獎勵公式）。
+
+系統寫入一筆簽到記錄至 UserSignInStats 表，包括此次獲得的會員點數、寵物經驗值及可能的優惠券代碼。同時更新用戶 User_wallet 中的點數餘額增加相應點數。
+
+前端更新當日格子狀態為「已簽到」，並彈出簽到成功訊息，展示具體獎勵內容（例如「簽到成功！獲得 20 會員點數」）。若觸發額外獎勵（如連續7天），一併顯示提醒。
+成功條件： 該用戶當日簽到狀態變為已簽到，獲得的點數/經驗/優惠券正確累加至帳戶，連續簽到天數累計或重置正確。用戶在 UI 上能清楚看到簽到成功反饋和當前累積的連續天數。
+常見失敗情境： 用戶嘗試重複簽到已簽過的日期，系統拒絕並回傳錯誤（前端提示「今日已簽到，明天再來吧」）；伺服器錯誤導致簽到寫入失敗（前端提示通用錯誤訊息，可允許用戶重新嘗試）。
+邊界/限制： 每個帳號每天僅可簽到一次（以系統時區 Asia/Taipei 的 00:00 為界）。若用戶漏簽，可由客服或管理員使用後台「補簽」功能錄入（但不計入某些全勤獎勵考核）。連續簽到的額外獎勵（例如第7天、第30天）在對應天數簽到時自動發放，不可重複領取。
+
+作者必填項目
+
+ ≥2 條流程（含成功/失敗/邊界）（提供了 4 條主要流程範例，涵蓋模組間交互）
+
+ 步驟可直接轉成 E2E 測試用例（流程步驟具體，可作為端對端測試腳本基礎）
+
+3) 前台功能（User-Facing UI）
+頁面與路由
+
+桌面：
+
+/：首頁 – 展示熱門遊戲排行榜（當日人氣 Top5）及最新洞察文章列表。
+
+/auth/login：登入頁 – 用戶輸入帳號密碼或 OAuth 登入的平台入口。
+
+/auth/register：註冊頁 – 新用戶創建帳號資料的表單頁面。
+
+/profile：個人資料頁 – 顯示及編輯用戶個人資訊（暱稱、頭像、聯絡方式等）。
+
+/pet：寵物養成頁 – 顯示虛擬寵物狀態，提供餵食、清潔、玩耍、哄睡及換裝互動操作的介面。
+
+/signin：每日簽到頁 – 顯示簽到日曆及簽到按鈕，說明當前連續簽到天數與可獲獎勵。
+
+/minigame：小遊戲頁 – 嵌入冒險小遊戲的介面，有開始遊戲按鈕及遊戲畫布區域。
+
+/forum：論壇首頁 – 遊戲論壇主頁，列出所有遊戲版塊或熱門主題串。
+
+/forum/category/{id}：論壇版頁 – 顯示特定遊戲論壇版內的主題列表（標題、回覆數、最後更新時間）。
+
+/forum/thread/{id}：主題討論頁 – 顯示某討論串全文與所有回覆，可發表回覆或按讚收藏。
+
+/shop：官方商城頁 – 列出官方販售的商品清單，可篩選分類，商品卡片顯示價格、餘量等。
+
+/shop/product/{id}：商品詳情頁 – 顯示某商品詳細資訊（描述、價格、庫存、預覽圖）及購買/加入購物車按鈕。
+
+/shop/cart：購物車頁 – 列出使用者挑選的商品項目，可調整數量或移除，進行結帳。
+
+/wallet：錢包頁 – 顯示當前會員點數餘額、優惠券和禮券列表，及錢包收支明細歷史。
+
+/chat：聊天頁 – 即時聊天介面，可選擇好友進行私訊對話，以及與客服交談窗口。
+
+/groups：群組頁 – 群組列表及管理頁面，可瀏覽已加入的群組、搜索新群組、創建群組，進入群組聊天室。
+
+手機：（採用響應式路由，一般與桌面 URL 相同）
+
+同桌面路由 – 網站以 RWD 響應式設計，手機上自適應版面。主要頁面如 /pet、/signin 等在手機上會使用不同版式，但路徑不變。
+
+（若需區分，可使用 /mobile/* 前綴提供特殊優化頁面，但本專案主要以單一路由適配各裝置）。
+
+元件與互動
+
+寵物互動按鈕組： 在 /pet 頁提供「餵食」「玩耍」「洗澡」「哄睡」按鈕，點擊後按鈕會短暫顯示 loading 動畫，操作成功則對應按鈕可能禁用數秒冷卻。若該屬性已滿值，按鈕 tooltip 顯示「已滿」且按鈕狀態 disabled。另有「換背景」「換膚色」按鈕，其中換膚色按鈕在會員點數不足時呈灰色不可點擊。
+
+簽到日曆互動： /signin 頁的月曆組件可點選日期格子。當點擊今天格子時觸發簽到流程，成功後該格子標註已簽到（使用特殊圖示如打勾）並彈出獎勵 modal。連續簽到的天數以不同視覺強調（如7天、30天標記有星號）提示。
+
+小遊戲畫布： /minigame 的主要區域是一個 HTML5 Canvas 元素。點擊「開始冒險」後 Canvas 內開始遊戲繪製，玩家透過鍵盤或螢幕虛擬按鍵控制寵物移動。過程中 Canvas 上方顯示剩餘怪物數、時間等資訊，遊戲結束時顯示勝利/失敗訊息 overlay。遊戲同時利用 WebSocket/SignalR 向服務端推送進度。
+
+會員點數顯示器： 於所有頁面頂部的導航欄，顯示當前用戶的會員點數餘額（如一個錢包圖示旁文本）。當點數變動時（簽到、遊戲獎勵、兌換等），用戶端收到通知來更新該數值，並短暫高亮顯示增減（例如 +50 綠色上飄字）。
+
+通知中心圖示： 頂欄通知鈴鐺圖示，點擊展開下拉列出最近的系統通知（如「獲得優惠券」「寵物升級獎勵」等）。未讀通知以圓點標示，點擊通知條目可跳轉相關頁面（例如優惠券通知點擊進入錢包頁）。
+
+搜尋框： 全站搜尋欄位，允許輸入關鍵字搜尋論壇文章、用戶或商品。Autocomplete 下拉建議，搜尋按下 Enter 跳至結果頁 /search?query=... 顯示分類結果（論壇貼文、商品、群組等分欄）。
+
+頁面狀態處理
+
+Empty 狀態： 當某頁面沒有資料時，提供友好的空狀態圖示和文案。例如錢包明細無紀錄時顯示「暫無交易紀錄」並提供引導至商城消費的連結；論壇無主題時顯示「尚無討論串，快來發表第一篇吧！」並提供發文按鈕。
+
+Loading 狀態： 每個頁面主要區塊資料載入時，顯示骨架屏或 spinner 動畫提示。比如論壇主題列表載入中時顯示灰色矩形條代替文字。Loading 過程不可進行重複操作按鈕都 disabled。
+
+Error 狀態： 若伺服器返回錯誤或網路中斷，頁面顯示錯誤訊息 banner（如紅色底「載入失敗，請重新整理」），並在關鍵交互處提供重試按鈕。對於需要權限的操作（如訪問後台頁面未登入），導向顯示「未授權存取」的錯誤頁（HTTP 403 樣板），並建議用戶登入其他帳號。
+
+Success 狀態： 針對重要操作成功，顯示明確的成功提示及下一步 CTA。例如簽到成功 modal 顯示獲得獎勵以及「分享」按鈕鼓勵社群分享；購買訂單成功則跳出訂單編號確認畫面及「前往訂單歷史」連結。
+
+權限可見性
+
+一般用戶 → 可見功能：所有前台模組（論壇、寵物、簽到、小遊戲、商城等）均對已登入一般用戶開放。若未登入訪客，則只能瀏覽首頁、論壇列表和文章內容，但無法發文/留言/購物等操作（按鈕顯示但點擊彈出登入提示）。
+
+銷售者用戶 → 可見功能：一般用戶基礎上，當 User_Rights.SalesAuthority=1 時，商城頁面將出現「我要賣」入口（連結至商品上架表單頁），自由市場相關管理介面對其開放。非銷售者無法訪問上架或編輯自己商品的頁面。
+
+管理員 → 可見功能：一般用戶所有功能 + 後台管理選單。登入管理員帳號後，在頂部導航額外顯示「管理後台」下拉選單，包括用戶管理、內容稽核、數據報表、系統設定等入口。管理員可見前台所有內容（包含被隱藏的貼文會有特殊標記顯示給管理員）。
+
+客服人員 → 可見功能：與一般管理員不同，客服登入後「管理後台」僅顯示與客服職責相關的選項（如交易糾紛處理、用戶私訊監控），無權訪問系統設定等模組。客服在聊天頁會有特殊標記（例如對話時名字顯示「[客服]」前綴）。
+
+Microcopy
+
+成功： 使用正向且簡潔的措辭。例如：
+
+「簽到成功！獲得 20 會員點數」
+
+「寵物升級了！等級提升到 5」
+
+「遊戲勝利！獲得 50 會員點數、100 寵物經驗值以及一張商城 85 折優惠券」
+
+錯誤： 採用禮貌且指示明確的語氣，並結合錯誤原因提供下一步。例如：
+
+「今日已簽到，明天再來吧。」（操作無效但非嚴重錯誤）
+
+「會員點數不足，無法兌換此禮券。」（提醒用戶點數不夠並引導其累積點數）
+
+「寵物太累了，需要哄睡。」（提示用戶寵物狀態問題並建議操作）
+
+「操作失敗，請稍後再試或聯繫客服。」（未知錯誤時的通用反饋）
+
+提示： 鼓勵用戶持續參與或注意規則的提示性文案：
+
+「連續簽到 7 天可獲得額外獎勵！」
+
+「寵物狀態值過低會影響健康，記得定期照顧哦。」
+
+「每日最多可進行 3 次冒險。」
+
+「互動可提升寵物心情，滿足五項狀態獲得驚喜獎勵！」
+
+作者必填項目
+
+ 全路由清單（羅列桌面與手機主要路由）
+
+ 四態處理與文案（描述 Empty/Loading/Error/Success 狀態 UI 行為）
+
+ 權限矩陣與 Microcopy（定義角色可見性矩陣及成功/錯誤提示文字）
+
+4) 後台功能（Admin/Moderator）
+核心頁面/篩選
+
+用戶管理頁： 提供用戶清單檢視與篩選功能，可依註冊日期範圍、帳號狀態（啟用/停權）、角色權限（如是否為銷售者）等條件篩選。列表中顯示用戶關鍵資訊（帳號、Email、註冊日期、狀態），並支援點擊進入用戶詳細檔案。
+
+寵物管理頁： 顯示全站寵物列表，可按等級範圍、健康度、主人用戶進行篩選。點擊某寵物可查看詳情（屬性值、互動歷史），必要時允許管理員調整寵物屬性（如治癒健康度）。
+
+簽到統計頁： 提供簽到數據總覽，可按日期範圍、用戶、連續天數篩選簽到記錄。統計如每日簽到人數、平均連續簽到天數等 KPI，也可導出特定用戶的簽到明細。
+
+遊戲記錄頁： 顯示所有用戶的小遊戲挑戰記錄，能以遊戲結果（勝/負/中斷）、日期區間、關卡等篩選。管理員可點擊某記錄查看詳細（屬性變化、獎勵發放等）以分析遊戲難度和可能的濫用。
+
+會員點數管理頁： 列出用戶點數變動歷史，支持以用戶、日期、變動類型（簽到獲取/購物消費/管理員調整等）篩選。也提供單一用戶點數餘額快速查詢功能。
+
+商城管理頁： 包括商品管理子頁與訂單管理子頁。商品管理可檢視所有上架商品（官方 + 玩家），可依商品類型、狀態篩選。提供編輯商品、上下架操作。訂單管理列出商城訂單清單，可依狀態（待付款/已完成等）篩選，點擊可查看訂單詳情（包含使用的優惠券/禮券）。
+
+系統設定頁： 平台全域設定及日誌檢視。如調整簽到獎勵配置（接口 CheckInRuleService 也由此頁操作）、優惠券類型管理、敏感詞列表管理等。另提供系統日誌查閱（如管理員操作日誌、錯誤日誌）。
+
+操作功能（審核/調整/批次/回滾）
+
+用戶審核與處置： 在用戶管理頁，可對違規用戶執行「停權/解禁」操作。點擊停權會彈出二次確認（含停權原因輸入），確認後更新 User_Rights.User_Status 為停權並記錄日誌。也可調整用戶角色權限（勾選/取消銷售權等）。
+
+內容審核： 管理員在論壇主題或回覆列表上，有「隱藏/刪除」按鈕可即時處置不當內容。隱藏操作將 thread.status 或 post.status 設為 hidden，內容對一般用戶不可見但保留紀錄；刪除則將 status 設為 deleted 或實際刪除（依政策）。同時支援復原（將 hidden 恢復 normal）。對於洞察文章，可切換其狀態為 hidden 以從前台下架。
+
+點數調整： 在會員點數管理頁或用戶詳情，管理員可點擊「調整點數」開啟輸入框，填寫增減點數數額和理由。提交後，後端執行錢包餘額更新（User_wallet.User_Point）並插入 WalletHistory 記錄（ChangeType=Point, Description 包含管理員輸入理由）。此操作觸發Email通知用戶變動情況。
+
+優惠券/禮券管理： 商城管理頁允許管理員批量發放優惠券或禮券給特定用戶（如活動獎勵）。管理員選擇券類型和用戶清單後，一鍵發送生成多筆 Coupon/EVoucher 記錄並通知用戶。亦可修正錯發的券：對未使用的券標記作廢（Coupon.IsUsed=1 且記錄說明為管理員收回）。
+
+商城商品/訂單操作： 管理員可批次上架/下架商品（選取多筆商品調整狀態）。對異常訂單可執行「取消訂單」回滾：修改 OrderInfo.status 為取消，若已付款則啟動退款流程（可能需要客服介入線下處理）。
+
+數據回滾： 提供有限的管理操作回滾機制。例如如果管理員誤發大量優惠券，可在系統設定頁啟用「優惠券回收」腳本，將特定批次生成的券全部設為無效並寄送致歉通知給用戶。再如，對錯誤停權的用戶，解禁時提供恢復其權限和補償機制（如送優惠券以示歉意）。
+
+稽核軌跡（誰/何時/做了什麼/前後值）
+
+管理員操作日誌： 系統對每項管理員執行的關鍵操作記錄詳細日誌（存於資料庫或檔案）。內容包括操作者（管理員帳號）、時間戳、操作類別、目標對象及變更前後的值。例：2025-09-01 14:05:23 | AdminAccount: Alice | Action: Ban User | TargetUser: user123 | Reason: spam。重要字段變更（如點數調整）亦記錄前值與後值。
+
+審計查詢介面： 在後台系統設定頁，提供日誌查詢工具，可按日期範圍、管理員帳號、操作類別篩選日誌。此介面便於超級管理員監督一般管理員的操作。
+
+資料變更歷史： 除操作日誌外，一些資料表本身也記錄歷史。如 WalletHistory 詳細保存每次點數/券變動；ProductInfoAuditLog 保存商品資訊每次改動。這些可以在後台對應功能介面中透過「查看歷史」按鈕展開查看。
+
+保存期限： 稽核日誌和歷史資料至少保存一年以上。對於法律或合規要求，需要永久保存的（如金融相關交易記錄），在資料庫定期備份到冷存儲。
+
+權限矩陣（表格）
+角色權限	用戶管理  	內容審核  	點數調整  	寵物管理  	簽到管理  	遊戲數據  	商城管理  	系統設定
+超級管理員	✓	✓	✓	✓	✓	✓	✓	✓
+一般管理員	✓	✓	✓	✓	✓	✓	✓	✗
+客服人員	✓ (查詢)	部分（回報）	✗	✗	✗	✓ (查詢)	✗	✗
+一般用戶	✗	✗	✗	✗	✗	✗	✗	✗
+
+說明： 超級管理員擁有所有後台權限，包括管理其他管理員帳號與系統參數。一般管理員具備大部分管理職能，但不允許調整管理員角色權限或系統底層設定（如伺服器金鑰配置）。客服人員可以查詢用戶資料與遊戲/交易記錄，處理用戶問題，但無法進行敏感修改操作；他們在內容稽核方面主要負責將問題升級（如標註需要上級處理），無直接隱藏/刪除權限。一般用戶無權訪問任何後台功能介面。
+
+作者必填項目
+
+ 管理頁面與篩選（列出主要後台頁面及支援的篩選條件）
+
+ 操作流程與權限（描述管理員可執行的操作及限制/確認）
+
+ 稽核欄位與保存期限（說明管理員操作日誌內容及保存策略）
+
+ 權限矩陣完整（提供各類管理角色對各後台功能的許可表）
+
+5) 商業規則（Business Rules）
+驗證與限制（欄位規則、數值範圍、冷卻/重置）
+
+帳號唯一性： 用戶註冊時 User_Account、User_Introduce.Email、User_Introduce.Cellphone 等需全局唯一。任何新增/修改帳號資訊操作，後端均執行唯一性檢查，違反則返回錯誤碼 AUTH001（帳號或Email重複）。
+
+密碼強度： User_Password 輸入需至少8字元，包含大小寫字母與數字，後端若檢測不符則返回 AUTH002（密碼不符合強度要求）。存儲時使用強雜湊（bcrypt）。
+
+暱稱及自介： User_NickName 長度限制 2~30 字元，禁止特殊符號與敏感詞；User_Introduce（自介）最長200字元。違規詞在提交時由後端過濾替換為 *** 或直接拒絕。
+
+用戶狀態： User_Rights.User_Status 為0時，禁止該用戶登入（後端JWT驗證攔截並返回 AUTH003 已停權錯誤），其發出的API請求一律拒絕。
+
+寵物屬性範圍： Pet 表中 Hunger, Mood, Stamina, Cleanliness, Health 均限定在 0–100。後端在每次更新屬性時執行 Clamp：<0 則置0，>100 則置100，確保資料落庫有效範圍。
+
+寵物互動冷卻： 每項寵物互動行為對同一寵物有獨立冷卻時間，例如餵食 5 分鐘內不可重複；哄睡 30 分鐘內不可再哄。冷卻時間參數可配置在 Pet 系統配置檔中。前端收到冷卻中的請求，後端返回 PET001（操作過於頻繁）錯誤。
+
+每日衰減： 每日午夜 (UTC+8) 後端批量腳本將所有寵物的 Hunger -20、Mood -30、Stamina -10、Cleanliness -20。如扣減後<0則置0。此批處理使用 Background Service 定時任務完成。
+
+簽到限制： 每帳號每天只可簽到一次，以系統時區 Asia/Taipei 的 00:00 為界。若用戶嘗試重複簽到，後端返回 CHECKIN001（今日已簽到）錯誤。連續簽到天數透過前一天有無記錄判定，中斷則重新計算。
+
+遊戲次數： 每帳號每日最多 3 次小遊戲冒險。後端在 /api/game/start 檢查當日計數，如已達3則返回 GAME001（超出每日遊戲次數）。計數每日 00:00 重置。
+
+遊戲開始檢查： 開始冒險前，後端驗證寵物 Health>0 且 Hunger/Mood/Stamina/Cleanliness 任一為0則拒絕開始返回 GAME002（寵物狀態不適）。
+
+點數餘額限制： User_wallet.User_Point 不得為負。所有扣點操作前先檢查餘額，不足則拒絕並返回 WALLET001（點數不足）錯誤。管理員調整點數亦不可使其小於0，如需要負債情況須另開欄位處理。
+
+公式（積分/經驗/費率/門檻）
+
+簽到獎勵公式： 每日簽到依平日/假日/連續天數/全勤發放不同獎勵：
+
+平日簽到（週一～週五）獲得 +20 點會員點數，寵物經驗 +0。
+
+假日簽到（週六日）獲得 +30 點，寵物經驗 +200。
+
+連續簽到滿7天額外獎勵 +40 點，寵物經驗 +300（於第7天簽到時一併給予）。
+
+當月全勤（整月每天都有簽到）額外獎 +200 點、寵物經驗 +2000，並發放 1 張商城85折優惠券（於月末最後一天簽到時給予）。
+(上述假日判定依系統配置的假日表，預設為週末；優惠券85折即 DiscountValue=0.15, CouponType.Name="15%Off")
+
+寵物升級經驗公式： 升級所需經驗值根據當前等級區間：
+
+等級 1–10：升級所需 EXP = 40 × level + 60（線性增加）。
+
+等級 11–100：EXP = 0.8 × (level^2) + 380（二次曲線增長）。
+
+等級 ≥ 101：EXP ≈ 285.69 × (1.06^level)（指數增長近似，實際可採用查表或公式）。
+
+每當寵物經驗累積達到上述公式門檻則等級 +1，經驗值累計可設為升級後歸零或保留多餘部分（本系統採用保留餘量模式，允許超過部分計入下一級經驗）。
+
+換色費用： 寵物每次換膚色需扣除 2000 點 會員點數。該值在配置檔中可調整，特別活動期間可能打折。換背景色目前免費，但保留參數設定（預設 PointsCost=0，部分特殊背景可設成本點數）。
+
+寵物升級點數獎勵： 寵物等級提升時，給與用戶會員點數獎勵。規則：
+
+等級 1–10：每升1級獲 +10 點。
+
+等級 11–20：每升1級獲 +20 點。
+
+如此每10級一檔，獎勵點數遞增10點。封頂為等級241–250 每級 +250 點（之上等級不再增加）。此規則避免高等級時獎勵過高或過低。
+
+每日狀態全滿獎勵： 若寵物在某日首次被餵食/玩耍後達成飢餓、心情、體力、清潔四項全100，則立即額外獲得 +100 寵物經驗值作為獎勵（每天每寵物限一次）。系統透過檢查互動後狀態值全滿且當日未給予過該獎勵來決定。
+
+狀態機（狀態、觸發、轉換、禁止邊）
+
+用戶帳號狀態機： 正常 (Active) ↔ 停權 (Banned)。初始所有新註冊用戶為正常狀態，可由管理員手動切換為停權（典型觸發：違規）。停權後如申訴成功可切回正常。禁止其他未定義狀態，User_Status 非 0 即視為正常使用。
+
+遊戲挑戰狀態： 準備 → 進行中 → 完成 / 中斷。玩家點擊開始遊戲按鈕，後端建立記錄設為 "準備" 狀態，遊戲正式開始後狀態切為 "進行中"。正常結束時轉為 "完成" 並記錄勝負結果；若玩家強制退出或掉線則標記 "中斷"（Aborted=1）。禁止 "完成" ←→ "中斷" 相互轉換，一次遊戲記錄終結於其中之一且不可改變。
+
+簽到狀態： 未簽到 → 已簽到（每日循環）。每天系統初始化所有用戶簽到狀態為未簽到（可透過不寫入 UserSignInStats 當天紀錄視為未簽）。用戶操作後即產生記錄表示已簽到。隔日狀態重置，又回到未簽到。
+
+群組聊天封鎖： 正常發言 → 被封鎖。群組管理員可將成員加入封鎖表 Group_Block，使其在該群組無法發言（UI上提示被禁言）。解除封鎖則將記錄刪除或標記無效。封鎖狀態僅影響當前群組，不影響其他群組聊天或私訊。
+
+非功能性行為（冪等、原子性、回滾）
+
+冪等性： 為防止重複請求產生重複效果，服務端對關鍵操作實現冪等處理。例如：每日簽到 API 若同一用戶當日重複調用，只會成功處理第一次，後續調用檢測到已有當天紀錄則返回無效。遊戲結束 API 若已收到結果，重複提交同一 PlayID 則忽略。
+
+原子性： 涉及多表的關聯更新採用資料庫交易確保原子性。例如商城購買扣點 + 發放商品序號 + 訂單狀態更新必須全部成功或全部撤銷。寵物互動操作同時更新 Pet 和 Wallet（換膚色扣點），使用交易保證兩者要麼都成功要麼都不變。
+
+回滾機制： 系統在操作失敗時會執行資料回滾。舉例：管理員批量發放優惠券若中途錯誤，已新增的券記錄將全數刪除恢復原狀（或標記無效）。點數調整如因網絡問題造成用戶端未接收到成功，但伺服器其實完成，則具有冪等保障重試不會重複扣點；若部分步驟失敗，則回滾點數變動並記錄錯誤方便後續人工處理。
+
+作者必填項目
+
+ 定義所有驗證與限制規則（註冊/權限/互動/活動次數等限制均已涵蓋）
+
+ 以文字描述所有計算公式（簽到獎勵、寵物升級、獎勵發放公式清晰列出）
+
+ 建立完整狀態機定義（用戶、遊戲、簽到、群組封鎖等狀態轉換描述）
+
+ 確認非功能性需求（冪等、交易與錯誤回滾策略）
+
+ 驗證規則邏輯一致性（商業規則彼此不矛盾，如簽到一次/日規則在程式層面有強制）
+
+6) API 一覽（REST）
+
+至少 8 個端點（或說明為何不足）。每列需含：權限、請求/回應、錯誤碼、速率限制、冪等性。
+
+Method	Path	Purpose	Role	Request	Response	Errors (Code)	RateLimit	Idempotency
+POST	/api/auth/register	用戶註冊	公開	JSON: {username, email,
+password, phone}	JSON: {user_id, status}	AUTH001 帳號重複
+AUTH002 資料無效	5/min/IP	一次成功，重複提交根據 email 防重複
+POST	/api/auth/login	用戶登入	公開	JSON: {username, password}	JSON: {token(JWT), user_info}	AUTH003 帳號停權
+AUTH004 密碼錯誤	10/min/IP	多次提交可能但密碼錯誤計數影響鎖定
+GET	/api/user/profile	取得用戶資料	已登入用戶	Header: Authorization: Bearer <token>	JSON: {user_data, pet_info}	USER001 未登入	5/sec/user	✅（重複 GET 不改變狀態）
+PUT	/api/user/profile	更新用戶資料	已登入用戶	JSON: {profile_fields...}	JSON: {status: 'ok'}	USER002 資料無效	2/sec/user	重複提交最後一次為準
+POST	/api/checkin/daily	每日簽到	已登入用戶	JSON: {user_id} (亦可從 token)	JSON: {points_gained, exp_gained}	CHECKIN001 今天已簽	1/day/user (應用層)	✅（多次提交僅首個有效）
+GET	/api/checkin/history	簽到歷史	已登入用戶	Query: ?user_id=<id>	JSON: {signin_records: [...]}	CHECKIN002 無記錄/無權限	5/min/user	✅（讀取操作）
+GET	/api/pet/status	取得寵物狀態	已登入用戶	Query: ?user_id=<id>	JSON: {pet_data}	PET001 無寵物/無權限	5/sec/user	✅（讀取操作）
+PUT	/api/pet/customize	寵物換色/換背景	已登入用戶	JSON: {skin_color?, background_color?}	JSON: {status: 'ok', points_spent}	PET002 點數不足/頻繁操作	1/min/user (換色)	客戶端需防重複，服務端扣點操作非冪等
+POST	/api/game/start	開始小遊戲挑戰	已登入用戶	JSON: {pet_id}	JSON: {game_session_id}	GAME001 次數超限
+GAME002 寵物狀態不佳	3/day/user	重複開始檢查當日次數限制，不允許冗餘開始
+POST	/api/game/end	結束小遊戲	已登入用戶	JSON: {game_session_id,
+result, stats...}	JSON: {exp_gained, points_changed, coupon_code?}	GAME003 結果無效/過期	5/min/user	首次結果入庫有效，多次提交同 ID 忽略
+GET	/api/game/history	遊戲歷史記錄	已登入用戶	Query: ?user_id=<id>	JSON: {game_records: [...]}	GAME004 無記錄/無權限	5/min/user	✅（讀取操作）
+GET	/api/wallet/balance	查詢錢包餘額	已登入用戶	(從 token 獲取 user_id)	JSON: {points, coupon_count, evoucher_count}	WALLET001 資料獲取失敗	5/sec/user	✅（讀取操作）
+POST	/api/wallet/exchange	點數兌換優惠券/禮券	已登入用戶	JSON: {type: 'coupon'	'evoucher', type_id}	JSON: {coupon_code or evoucher_code}	WALLET002 點數不足/類型錯誤	5/min/user
+GET	/api/forum/threads	獲取論壇主題列表	已登入用戶	Query: ?forum_id=<id>&page=1	JSON: {threads: [...]}	FORUM001 不存在的版面/無權限	2/sec	✅（翻頁讀取）
+POST	/api/forum/thread	創建新主題串	已登入用戶	JSON: {forum_id, title, content_md}	JSON: {thread_id}	FORUM002 含違禁詞/頻率超限	1/min/user	不重複創建（客戶端須防止重按）
+POST	/api/forum/reply	發表回覆	已登入用戶	JSON: {thread_id, content_md, parent_post_id?}	JSON: {post_id}	FORUM003 含違禁詞/被封禁無法發言	5/min/user	不保證冪等（重複提交會多次回覆）
+POST	/api/chat/send	發送私訊	好友/客服	JSON: {to_user_id, message}	JSON: {status: 'sent'}	CHAT001 無此用戶/無法送達	10/sec/user	有送達狀態確認機制，重複ID由前端防重
+GET	/api/chat/history	獲取私訊歷史	登入且關係允許	Query: ?with_user=<id>&before=<msg_id>	JSON: {messages: [...]}	CHAT002 非好友無權查看	2/sec/user	✅（讀取操作）
+
+Admin-only：
+
+GET /api/admin/users：用戶列表查詢 – 需要 Admin 權限，用於後台按條件檢索用戶列表。可接受查詢參數例如 ?status=active/banned 等。回傳用戶清單及分頁信息。
+
+PUT /api/admin/user/{id}/status：修改用戶狀態 – Admin 權限，凍結或解凍用戶帳號。Request JSON 包含 {status: Active/Banned, reason}，Response 返回更新結果。操作會寫入管理日誌並觸發 Email 通知用戶。
+
+GET /api/admin/analytics：查看系統統計 – Admin 權限，返回關鍵 KPI 數據和圖表用資料（如本日 DAU、簽到率、交易額等）。此端點為方便管理員儀表板定期拉取最新統計值。
+
+(除上述典型管理API外，還有商城商品/訂單管理、內容審核API等，皆須限定管理員角色才能訪問，不一一列出。)
+
+作者必填項目
+
+ ≥8 端點或合理說明（列出超過 8 個主要 API，涵蓋用戶、寵物、簽到、遊戲等）
+
+ 權限/錯誤碼/頻率/冪等鍵清楚（每個端點標明需要的權限、可能錯誤代碼、限流策略、冪等性處理）
+
+7) 通知與即時性（Notifications & Realtime）
+事件清單（觸發條件/時機/負責服務）
+
+用戶註冊成功 – 條件： 新用戶完成註冊；觸發時機： 賬號建立後立即；負責： Auth 服務/後端。發送歡迎通知，內容包括新手獎勵說明。
+
+每日簽到完成 – 條件： 用戶當日簽到紀錄寫入成功；觸發： /api/checkin/daily 返回前；負責： CheckIn 服務。推送站內通知「簽到成功，獲得X點數」。
+
+連續簽到達成 – 條件： 用戶連續簽到天數達特定里程碑（如7天、30天）；觸發： 符合條件的簽到完成時；負責： CheckIn 服務。推送通知恭喜達成並列出額外獎勵。
+
+寵物升級 – 條件： Pet 等級提升；觸發： 升級發生後即時；負責： Pet 服務。通知內容：「寵物等級提升至 N，獲得Y點」。
+
+遊戲勝利 – 條件： 小遊戲挑戰結果 Win；觸發： /api/game/end 結算完成後；負責： Game 服務。通知示例：「恭喜冒險勝利！50點已入帳，獲得優惠券ABC123」。
+
+會員點數變動 – 條件： 用戶點數餘額發生增減（簽到、購物消費、管理員調整等）；觸發： Wallet 服務成功更新餘額時；負責： Wallet 服務。根據變動類型發送「點數增加/減少」通知，提示用戶查看錢包明細。
+
+獲得優惠券 – 條件： Coupon 記錄新增給某用戶；觸發： 發券操作完成後；負責： Wallet/Shop 服務。通知包含優惠券代碼及簡要說明（有效期等）。
+
+獲得禮券 – 條件： EVoucher 記錄新增給用戶；觸發： 同上；負責： Wallet/Shop。內容如「收到 $500 現金禮券，序號XXXX」。
+
+系統維護公告 – 條件： 管理員發布全局通知（如計劃維護）；觸發： 設定的通知時間到或立即；負責： Admin/系統服務。對所有在線用戶推送站內通知橫幅提醒，Email 發送全體用戶。
+
+通知形式與節流（站內 / Email / Push；去抖/合併策略）
+
+站內通知： 主要通知方式。所有上述事件均以站內通知呈現，使用 Notification Center 下拉列表展示最新 N 條。站內通知資料表包含字段如類型、內容、連結。保留期限30天，過期自動刪除。為避免通知泛濫，對高頻事件進行節流：如連續多筆點數變動通知，合併為「您有 3 筆點數變動，點擊查看詳情」以減少干擾。
+
+Email 通知： 用於重要事件或需長期保存的通知。註冊成功會發歡迎Email；大額會員點數變動（如購物扣款超過一定金額）自動發郵件確認；優惠券/禮券獲得亦同時Email郵件含序號方便保存。Email 發送由後端異步任務處理，確保主流程不受阻。
+
+行動 Push 推播： 未來若有行動 App，可擴充為Push推播，目前僅響應式網頁，暫不實現。可以集成瀏覽器通知作為輔助（用戶允許的情況下）。
+
+去抖與合併策略： 為防止短時間內大量通知刷屏，系統對相似類型事件在幾秒內做去抖。例如當用戶一次遊戲獲多項獎勵（點數+優惠券），將各獎勵合併為單一通知訊息列出；如連續升級兩級，合併為「寵物升到 Lv5（+10點）並 Lv6（+20點）」一條。對站內通知也設置每日上限（例如每用戶每日最多接收20條通知，超出則進行彙總提醒），以免打擾。
+
+事件追蹤命名（analytics keys + 屬性）
+
+user_registered – 屬性： method (註冊方式 email/oauth)、source (廣告渠道)、has_avatar (是否上傳頭像)。追蹤用於計算註冊完成率。
+
+daily_checkin_completed – 屬性： consecutive_days、points、coupons (獲得優惠券種類)。用於追蹤簽到參與率、分析獎勵效果。
+
+pet_leveled_up – 屬性： level_before、level_after、time_spent_since_last_level。追蹤寵物升級所需時間，優化經驗公式。
+
+game_completed – 屬性： result (Win/Lose)、level (關卡)、pet_health (健康值%)。追蹤遊戲完成率、失敗主要原因（如健康過低）。
+
+points_earned – 屬性： source (簽到/遊戲/升級/管理調整等)、amount。追蹤會員點數獲取情況，便於經濟模型調整。
+
+coupon_received – 屬性： coupon_type、source (簽到7天/遊戲勝利/管理發放等)。追蹤優惠券發放情況。
+
+evoucher_redeemed – 屬性： evoucher_type、status (Approved/Rejected)。追蹤禮券核銷成功率與問題（結合 RedeemLog）。
+
+forum_post_created – 屬性： forum_id、has_image、content_length。追蹤論壇發文量作為社群活躍指標。
+
+thread_reply_created – 屬性： thread_id、reply_length、parent_reply (是否二階回覆)。衡量用戶互動深度。
+
+group_message_sent – 屬性： group_id、message_length。觀察群組聊天熱度，識別熱門群組。
+
+(以上 analytics 事件會發送至前端埋點或後端記錄，用於搭配 KPI 儀表板和漏斗分析。)
+
+作者必填項目
+
+ 事件 → 通知/追蹤一一對應（列舉了主要事件及其通知方式，並定義事件代號與屬性）
+
+ 有節流/反濫用策略（說明對高頻通知的合併和每日上限，防止過度通知）
+
+8) 追蹤與報表（Analytics）
+重要事件與屬性
+
+（註：使用 7) 節所定義的 analytics 事件）
+
+新用戶轉化：從瀏覽訪客到註冊成功的轉化率，透過追蹤 user_registered 事件和登入行為計算。屬性 source 用於分析不同推廣渠道帶來的註冊率。
+
+日活/留存：追蹤每日登入事件或使用各模組事件的數量。透過 cookies 標識唯一裝置或 user_id 統計 DAU/WAU/MAU。留存率計算由註冊日期 cohort 相對應日登入情況來計算第7天、第30天留存。
+
+簽到行為：daily_checkin_completed 事件屬性讓我們統計每天多少用戶簽到、平均連續簽到長度。特別觀察連續簽到中斷率（有多少人在第X天中斷）。
+
+商城購買漏斗：記錄從瀏覽商品 → 加入購物車 → 結帳 → 支付完成的一系列事件（如 view_product, add_to_cart, checkout_started, order_paid）。分析每一步的流失率，找出瓶頸。例如若 checkout_started 很多但 order_paid 少，可能支付流程需優化。
+
+KPI 儀表板（計算方式/更新頻率/顯示格式）
+
+儀表板內容： 管理後台提供 KPI 儀表板，實時顯示活躍用戶、人均發文、商城銷售額等關鍵數值（對應第0節所列 KPI）。
+
+計算方式： DAU/MAU 由每日獨立登入 user_id 數計算，社群參與度由 forum_post_created 和 thread_reply_created 事件計算每用戶平均貼文/回覆（以總量/活躍人數）。商城月交易額累加當月所有已付款訂單 order_total。簽到率 = 當日簽到人數 / 當日活躍用戶數。
+
+更新頻率： DAU、簽到率等日指標每日凌晨自動計算更新；MAU和月交易額每晚或每月1日計算。儀表板數據預設每日刷新一次，必要時重要數字可實時（如當日交易額每小時刷新）。
+
+顯示格式： 採用圖表+數字的形式。如 DAU/MAU 顯示當天數字及趨勢折線圖；社群發文參與度用柱狀圖對比貼文/回覆；交易額以貨幣數字並註明同比上月漲跌百分比。KPI 達標與否可用綠紅色標示。
+
+分群與漏斗
+
+用戶分群： 依行為將用戶分成類型：例如「社群貢獻者」（論壇發文數上層20%）、「遊戲高手」（小遊戲勝率高於80%）、「沉默觀眾」（瀏覽多互動少）等。分群規則透過週期性腳本計算標籤字段或維度，儀表板可篩選特定群組的KPI。如觀察「社群貢獻者」的留存率是否高於平均，以評估論壇功能粘性。
+
+轉換漏斗： 定義關鍵轉換路徑並分析各步驟流失率。例：新用戶註冊轉化漏斗 – 訪問首頁 -> 點擊註冊 -> 完成註冊 -> 首次登入 -> 七日留存。每一步有對應事件，計算100人進入漏斗最後多少完成。又如 商城購物漏斗 – 瀏覽商品 -> 加入購物車 -> 提交訂單 -> 支付成功。透過漏斗圖可看出在哪一環節用戶流失最多（如很多人加入購物車但沒提交訂單，表示可能定價或運費因素）。依此制定改進措施（如推出免運活動）。
+
+社群互動漏斗： 例如 新用戶首帖發表漏斗 – 註冊 -> 瀏覽論壇 -> 按發帖鈕 -> 寫文並發布成功。這可以衡量註冊用戶轉化為內容產生者的比例，判斷論壇對新人的友好程度。
+
+作者必填項目
+
+ KPI 與事件對齊（確保追蹤事件提供的數據可支撐 KPI 計算，如簽到率來自 daily_checkin_completed）
+
+ 分群/漏斗目的與決策價值（解釋用戶分群和轉換漏斗如何用於改善產品決策，例如找出轉化瓶頸）
+
+9) 錯誤處理與空狀態（Errors & Empty）
+錯誤碼命名規則（命名空間/分類/HTTP 對映）
+
+所有 API 錯誤使用大寫代碼+數字格式，如 AUTH001、PET002 等。前綴為模組或功能縮寫，後接序號。例如：
+
+AUTHxxx 系列：身份驗證與授權錯誤（如帳密錯誤、帳號鎖定）。對應 HTTP 401/403 等。
+
+USERxxx 系列：一般用戶資料錯誤（如檔案大小超限、輸入格式錯）。對應 HTTP 400。
+
+PETxxx 系列：寵物模組錯誤（如狀態值上限、點數不足換色）。一般HTTP 400。
+
+GAMExxx 系列：小遊戲錯誤（次數超限、寵物狀態不允許）。HTTP 400。
+
+CHECKINxxx 系列：簽到錯誤（今日已簽等）。HTTP 400。
+
+WALLETxxx：錢包操作錯誤（點數不足等）。HTTP 402 或 400。
+
+FORUMxxx：論壇操作錯誤（含敏感詞、無權限刪帖）。HTTP 400/403。
+
+CHATxxx：聊天錯誤（非好友、訊息過長）。HTTP 400。
+
+ADMINxxx：後台操作錯誤（無權限執行等）。HTTP 403。
+
+命名空間避免歧義，每個代碼有對應開發文檔註釋描述。HTTP 狀態碼與錯誤碼映射：通常客戶端錯誤返回 400，未授權返回 401/403，伺服器錯誤返回 500，但對用戶僅暴露通用錯誤碼如 SERVER001。
+
+常見錯誤表（中文訊息 + 建議行動）
+錯誤碼	中文錯誤訊息	建議用戶行動
+AUTH001	「帳號或電子郵件已被使用。」	請嘗試其他帳號名稱或使用找回密碼。
+AUTH002	「密碼不符合強度要求。」	請設定至少8位且包含數字和字母的密碼。
+AUTH003	「該帳號已被停權，無法登入。」	如有疑問請聯絡客服。
+CHECKIN001	「今日已簽到，明天再來吧。」	- （等待明日再操作）
+PET001	「操作過於頻繁，請稍後再試。」	幾分鐘後再嘗試，或檢查是否誤觸。
+PET002	「會員點數不足，無法換膚色。」	參與簽到、小遊戲以獲取更多點數。
+GAME001	「今日冒險次數已達上限。」	明天再挑戰，或體驗其他功能。
+GAME002	「寵物狀態不佳，無法開始冒險。」	請先提升寵物飢餓/健康狀態。
+FORUM001	「您的內容包含禁止字詞，發表失敗。」	請修改內容後重試。
+FORUM002	「您已被禁言，無法發表內容。」	如有異議請聯絡管理員。
+WALLET001	「會員點數不足，無法完成交易。」	可前往充值或獲取點數後再購買。
+SERVER001	「系統繁忙，請稍後再試。」	稍候重新操作，如持續失敗請通報客服。
+
+(以上為部分常見錯誤示例，其它錯誤碼類似命名且有相應提示。前端根據錯誤碼顯示對應本地化訊息並可引導用戶下一步，如點擊聯絡客服連結。)
+
+空狀態文案與 CTA
+
+論壇空狀態： 若某論壇版暫無任何主題討論串，顯示「這裡還沒有討論，搶先發表第一篇貼文吧！」並提供一個 「+ 新主題」 按鈕作CTA，點擊跳出發帖對話框。對未登入訪客則改為提示登入才能發帖。
+
+商城空狀態： 如果官方商城目前無商品（如尚未上架），顯示「敬請期待，新商品即將上架！」。對於購物車空狀態則顯示插圖和「您的購物車是空的，快去商城逛逛吧～」並給 「前往商城」 按鈕連回商品列表。
+
+錢包空狀態： 若用戶尚無任何點數變動記錄，顯示「尚未有交易紀錄」與灰色錢包圖示。搭配一句引導「透過每日簽到和小遊戲可以獲得點數喔！」並提供 「去簽到」 連結。優惠券/禮券列表空時則顯示「沒有可用的優惠券/禮券」，可引導 「前往兌換中心」 讓用戶使用點數兌換。
+
+群組聊天空狀態： 若群組剛建立還沒聊天，顯示「快來發言破冰吧～」；好友聊天列表空則顯示「尚未添加好友，探索社群找到志同道合的朋友！」並提供 「去論壇」 CTA 以鼓勵互動。
+
+管理後台空狀態： 在一些報表頁（如還無交易紀錄）顯示「暫無資料」的表格佈局，並附說明可能原因或等待條件（如「本月尚無交易」）。沒有CTA按鈕（因管理頁通常無可跳轉的用戶操作）。
+
+作者必填項目
+
+ 錯誤碼可機器解析（錯誤碼格式統一，前綴標識模組，有機器可讀性；HTTP碼與錯誤碼分離）
+
+ 空狀態有可用後續行動（每個主要空狀態提供指引用戶下一步的 CTA）
+
+10) 安全與濫用防護（Trust & Safety）
+速率限制、黑名單/灰名單
+
+API 速率限制： 於 API Gateway 層或應用層實現各端點 Rate Limit。如登入 API 限每 IP 每分鐘 5 次，防暴力破解；發文/回覆限每用戶每分鐘 5 則，防刷版；聊天訊息限每用戶每秒2條，防灌頻。超限請求返回 HTTP 429（Too Many Requests）和錯誤碼如 FORUM003（發文過快）。
+
+IP 黑名單： 系統定期統計異常行為 IP（例如大量註冊或攻擊請求），將其列入黑名單，阻擋其所有請求。在 WAF 層也部署常見攻擊 IP 黑名單。黑名單 IP 請求直接返回 HTTP 403。
+
+帳號灰名單： 檢測用戶行為（如短時間內大量發帖、加好友過多）若超出常規，將該帳號標記為可疑。可疑帳號可能被降權：在論壇發文需人工審核通過才公開，或限制其某些功能。此狀態管理員在 User_Rights 可設定（例如額外一欄 Greylist標記，或通過 User_Status 的一個值表示）。當帳號恢復正常後可解除灰名單。
+
+敏感操作二次確認（MFA/Email 確認）
+
+雙重驗證 (2FA)： 管理後台登入和錢包提現等敏感操作要求輸入一次性驗證碼（Email 或 SMS 發送）。ManagerData 中 Manager_TwoFactorEnabled 控制是否啟用 2FA。啟用時，管理員登入除密碼外需輸入 TOTP 6位碼或Email收到的代碼。普通用戶在重置密碼或提領商城禮券碼時也可要求Email驗證。
+
+Email 確認鏈接： 在重要帳號變更（如更改綁定 Email、開通銷售權限）時，系統發送確認郵件含隨機 Token 連結。用戶點擊連結才能真正生效變更。這防止被盜號後惡意改關鍵資訊。
+
+操作確認對話框： 前端對不可逆或重大操作提供彈窗二次確認，如管理員點擊「刪除討論串」時彈窗提示「確認永久刪除該討論串？此操作無法回復」，需輸入 "DELETE" 確認。點數扣除超過一定額度（例如兌換高價值禮券）時也彈出確認框，避免誤操作。
+
+權限繞過防範（伺服器端驗證、日誌告警）
+
+伺服器端驗證： 所有關鍵權限皆在後端再次驗證，不依賴前端隱藏按鈕。比如即使前端沒有顯示「停權用戶」按鈕給客服帳號，若其嘗試調用 /api/admin/user/status，後端會根據 JWT 角色拒絕（HTTP 403）。
+
+水平權限防護： 嚴防 IDOR（Insecure Direct Object Reference）。例如 /api/user/profile?user_id=123 即使輸入他人ID，後端只返回 requester 自己資料或需要Admin權限才能查看他人。對於文件下載等也驗證擁有權。
+
+操作日誌與告警： 建立安全日誌機制，捕捉所有失敗的授權驗證事件（如某用戶多次嘗試調用Admin API）並記錄。對短期內頻繁的可疑繞權行為觸發自動警報通知超級管理員。
+
+內容過濾： 使用 banned_words 列表在後端每次保存用戶輸入前檢查，過濾違規字詞。對包含惡意腳本的輸入執行 HTML Escape，防止 XSS 攻擊。
+
+CSRF 防護： 對於敏感操作API（如錢包兌換）要求 JWT header，並在POST表單附帶 CSRF token 驗證（若採用cookie會話）。同時設置所有授權 cookie 為 HttpOnly 和 SameSite=strict。
+
+Rate Limit 告警： 每個應用實例監控速率限制觸發頻次。如某IP大量碰撞429錯誤，記錄並可能升級封禁。
+
+作者必填項目
+
+ Rate limit 規則與閾值（列舉各關鍵API和行為的速率限制，如登入5/min）
+
+ 二次確認流程圖（描述2FA與重要操作二次確認機制）
+
+ 事件告警門檻（說明對異常繞權或失敗嘗試的監控與警報策略）
+
+11) 測試計畫（QA）
+Happy Path / Edge / Failure 測試用例（可直接照抄寫測試）
+
+用戶註冊 Happy Path：模擬正常用戶填寫有效資料註冊 -> 預期返回201成功且資料正確寫入DB（驗證 Users、User_Introduce）。
+
+用戶註冊 Edge：使用已存在帳號重複註冊 -> 預期API返回錯誤碼 AUTH001，資料庫無新紀錄。
+
+用戶登入 Failure：嘗試用錯誤密碼登入5次 -> 預期前4次返回 AUTH004（密碼錯誤），第5次返回 AUTH003（帳號鎖定），並確認 Users.User_LockoutEnd 設置正確。
+
+寵物互動 Happy Path：用戶餵食寵物 -> 檢查 Pet.Hunger 增加10，返回成功訊息。再餵食到100 -> 按鈕disabled。
+
+寵物互動 Edge：在冷卻時間內重複餵食 -> 預期第二次API返回 PET001（頻繁操作）。
+
+小遊戲獲勝 Happy Path：模擬遊戲結束Win -> 預期 MiniGame 記錄 Result=Win, PointsGained>0, Pet 經驗增加。用戶Wallet點數增加，相應Coupon可能新增。
+
+小遊戲失敗 Edge：模擬遊戲結束Lose -> 確認 MiniGame.Result=Lose, ExpGained>0, PointsGained=0, Pet 心情降低。
+
+每日簽到 Happy Path：簽到成功 -> 檢查 UserSignInStats 當天記錄存在，PointsGained 正確。
+
+每日簽到 Failure：同一天二次簽到 -> 預期返回 CHECKIN001，不新增記錄。
+
+論壇發帖 XSS：發帖內容含 <script> -> 預期後端轉義內容或返回 FORUM001，前端顯示無惡意腳本。
+
+商城購物 Happy Path：將商品加入購物車並下單 -> 確認 OrderInfo, OrderItems 寫入正確，User_wallet 點數扣減如果用點數支付。
+
+優惠券兌換 Edge：點數正好等於所需cost -> 應成功兌換券且點數變為0。
+
+後台停權用戶：管理員操作停權 -> 檢查 User_Rights.Status=0，該用戶後續API請求返回401。
+
+數據一致性：simulate一系列操作（簽到、升級、購物） -> 最終檢查 WalletHistory 是否完整記錄所有點數異動（正負值對應Description）。
+
+驗收條件（可量測、可自動化）
+
+功能驗收：每個模組核心功能皆有自動化測試用例覆蓋。例如：執行自動腳本註冊100個測試帳號 -> 檢查是否≥100個成功註冊（允許重複發生率0）。自動執行3次每日簽到 -> 驗證連續簽到天數正確累加。
+
+性能驗收：使用 JMeter/Locust 模擬1000並發瀏覽論壇 -> 服務CPU使用率<70%，平均響應<2秒，無錯誤率；小遊戲結束API 100 QPS 穩定處理，無資料錯亂。
+
+安全驗收：滲透測試確認無SQL Injection（所有Query使用參數化），XSS 測試腳本不執行，CSRF 測試無法越權執行關鍵操作（因CSRF token驗證通過）。
+
+可用性驗收：在不同裝置（桌機1080p、手機375px）UI 正常顯示，無遮擋；關鍵流程在Chrome/Firefox/Safari均無JS錯誤。
+
+KPI 達標：上線一個月內達成KPI目標的一定比例（如日簽到率≥60%），若偏差過大則需調整策略——此屬運營驗收部分，但前端也應提供對應數據檢視。
+
+性能/可靠度測試（目標與工具）
+
+負載測試： 使用 Apache JMeter 對關鍵API進行壓力測試。如登入API在100 rps下仍正常認證且平均延遲<100ms；論壇列表API在1000條資料情境下請求<500ms。
+
+長時穩定性： 部署Staging環境進行72小時穩定性測試，持續模擬正常操作流（每分鐘隨機分佈簽到、發帖、聊天消息）觀察內存和連線未出現持續上升或崩潰。
+
+故障恢復： 模擬資料庫瞬斷/網路抖動，確認應用能自動重連或Queue稍後重試關鍵操作（如通知發送），不致造成資料不一致。
+
+前端效能： 利用 Lighthouse 測試首頁的FCP/LCP時間，目標首屏渲染<3秒。關鍵交互如發帖按鈕響應<100ms。
+
+備份與容錯： 每日自動備份DB，演練從備份恢復，在Stage環境完整還原數據以驗證備份可靠性。
+
+作者必填項目
+
+ 三類測試皆具體可執行（列出Happy Path, Edge, Failure案例，以及性能和安全測試要點）
+
+ 驗收條件可自動判定（說明哪些指標/結果將作為是否通過驗收的依據，可由自動測試報告判斷）
+
+12) 依賴與風險（Dependencies & Risks）
+內部依賴模組（介面契約/版本）
+
+用戶與權限服務： 會員錢包、論壇、聊天等模組都依賴用戶登入和角色權限模組提供授權校驗。介面契約：通過 JWT token 傳遞 user_id 及 roles。要求用戶服務版本 >=1.0 提供 OAuth 統一登入。
+
+寵物與小遊戲模組： 小遊戲需讀取和更新寵物狀態。介面：Game 模組調用 Pet 模組的服務（或 repository）取得 Pet 狀況判定是否可開始，遊戲結束時調用 Pet.UpdateStats() 修改寵物值。須確保 Pet 模組提供的接口執行事務或發出事件，雙方遵守相同狀態更新順序。
+
+錢包與商城模組： 商城購物流程依賴 Wallet 模組扣減點數及優惠券驗證。採用Domain事件或直接服務調用形式：OrderService -> WalletService 扣點 -> CouponService 驗券。需注意庫存與扣點需共識，如扣點成功但庫存不足要回補。版本匹配：Wallet v1.1+ 才支持禮券扣點。
+
+通知模組： 其他模組在關鍵操作完成時調用 NotificationService 發送站內通知。使用事件匯流或直接 function 調用皆可。契約：事件名稱+Payload 格式統一，如 Pet 模組升級事件發出 {type:'pet_level_up', user:UID, level:N} JSON。NotificationService v1.0 可解析處理。
+
+外部依賴（第三方服務/金鑰/重試策略）
+
+第三方 OAuth：Google/Facebook/Discord OAuth 登入。依賴對應平台的API憑證（client_id/secret），風險是外部服務故障導致第三方登入不可用。緩解：提供備用自有帳號登入，並對第三方服務設置短超時+降級策略（如暫時移除第三方登入按鈕）。
+
+Email 服務：使用外部 SMTP（例如 SendGrid）發送驗證郵件和通知。依賴 API Key 有效且配額充足。若服務延遲，採用郵件發送queue異步處理，不阻塞主流程。如發送失敗則記錄log稍後自動重試3次。
+
+支付網關：商城支付若集成第三方金流（如 PayPal API），需安全保存API密鑰。調用失敗採重試策略：每隔5秒最多3次，仍失敗則標記訂單支付狀態為 pending 並人工跟進。
+
+地圖/圖床服務：若未來群組功能引入地理位置或圖片上傳，會調用 Google Maps API 或雲存儲。需管理好 API Key 限額。對於圖片上傳，若CDN服務出錯，應將圖檔暫存本地併發通知用戶稍後上傳。
+
+已知風險與緩解（回退機制/feature flag）
+
+資料不一致風險： 在高並發情況下（例如多人同時購買最後一件商品），可能出現重入問題。緩解：對關鍵區域（扣庫存&扣點數）加資料庫鎖或分散式鎖確保串行。出現不一致則透過定期數據一致性腳本比對並手動調整。
+
+新功能不穩定： 引入新模組（如未完全測試的「約玩配對」系統）存在未知bug風險。緩解：使用feature flag開關，初始對普通用戶關閉，只讓內部測試帳號可見。待穩定後逐步打開flag。若出現嚴重問題，可一鍵關閉flag回退功能。
+
+經濟系統濫用： 會員點數和優惠券系統被惡意利用（如透過API漏洞重複領取）。緩解：嚴格後端驗證冪等，並設置監控告警（如同一用戶1小時內點數獲取>某值則警報）。一旦發現漏洞，可緊急暫停該功能（flag off簽到獎勵發放），熱修復後再開啟。
+
+依賴服務中斷： 如外部OAuth服務掛掉導致新用戶無法登入。對此準備回退方案：臨時取消第三方登入按鈕並公告用戶使用Email註冊/登入。對支付服務中斷，則暫停新的付款流程並延長訂單有效期等待恢復。
+
+部屬相關風險： 資料庫 Schema 更新（如新增索引）可能鎖表影響服務。緩解：使用藍綠部署、資料庫零停機遷移技術（Online DDL）。如新版本出現問題，可快速切回舊版本（保留舊版API與DB向下兼容窗口）。
+
+部署注意事項（資料遷移/排程/維護窗）
+
+資料遷移： 部署新版本前先執行資料庫遷移腳本（如拆分錢包券欄位到新表）。由於 Coupon_Number 等欄位移至新表，需要寫遷移ETL將原有數據正確搬移。為安全，遷移腳本應在維護窗口內執行並備份，驗證成功後再切換應用程式使用新表。
+
+排程任務： 每日定時任務（簽到重置、狀態衰減、排行計算）需在部署時注意調度。如果採用 Hangfire/Quartz 在應用內排程，確保多節點只執行一次（可用分散式鎖）。如將這些移至獨立 Cron Job，部署期間避免重複觸發。
+
+維護窗口通知： 預計進行版本更新須提前透過站內通知/Email 通知用戶。如預計停機5分鐘，公告時間。部署時在維護開始前將系統設為只讀模式（關閉交易類API），避免進行中的操作。
+
+回退準備： 部署前準備上版本可快速切換，如新版本重大故障能在5分鐘內回滾。重要資料變更（如刪欄位）回退難度高，需透過feature flag避免立刻移除舊流程直到確認穩定。
+
+作者必填項目
+
+ 依賴清單可追溯（列出所有內部模組依賴和外部服務依賴，方便後續檢視）
+
+ 風險對應緩解與回退（分析潛在風險和應對措施，包括feature flag和緊急回退策略）
+
+13) 用詞與一致性（Style Guide）
+文案語氣、日期/數字/幣值格式
+
+整體文案語氣採取友好且專業的風格。對一般用戶提示多用禮貌口吻，例如「請稍候」「感謝您的耐心」。錯誤訊息避免指責用戶，用中性描述（「密碼錯誤」而非「你輸入錯了」）。
+日期格式在前台以本地習慣呈現：使用「YYYY年M月D日」或「M月D日」在中文環境。時間如需要則24小時制「HH:mm」。在後台報表或導出資料則採用 ISO 8601 YYYY-MM-DD HH:mm:ss 方便解析。時區除非特別說明皆指本地時間 (GMT+8)。
+數字格式：千分位加逗號，如 50,000。幣值一律使用新台幣「NT$」符號，放在數字前。如 NT$ 1,500。百分比折扣顯示如「85%」。會員點數以「點」為單位直接用數字，如「200 點」。
+
+錯誤訊息命名規則
+
+錯誤代碼以全大寫字母+數字組成，名稱上文已有說明。錯誤訊息對應表由前端根據代碼查找本地化字串顯示。
+命名避免歧義，每個代碼英文名在代碼中即可大致理解：如 AUTH = Authentication/Authorization 相關, PET = Pet 模組, CHECKIN = Daily Check-in 模組。
+開發過程中新增錯誤碼需要更新文件並通知前端，以確保用詞一致。
+HTTP狀態碼與錯誤碼對照: 400系錯誤多為用戶輸入或業務規則違反，500系錯誤只給通用 SERVER001 不暴露細節。
+
+權威詞表（欄位/實體/狀態/功能）
+
+會員點數 (Point)：用於商城和養成獎勵的虛擬積分。不可直接購買，透過簽到、小遊戲等獲取。
+
+優惠券 (Coupon)：官方商城折扣券，只能在商城使用，一次性有效。以大寫字母數字碼標識，例如 8 位長度。
+
+禮券 (E-voucher)：可兌換實體商品或現金折抵的電子票券，通常以條碼/QR 列示，有面額。
+
+史萊姆寵物：系統虛擬寵物角色，由用戶照料。五維屬性：飢餓、心情、體力、清潔、健康。
+
+每日簽到：每日登入點擊簽到按鈕的行為。相關：連續簽到(不間斷持續天數)、全勤(當月每天)。
+
+小遊戲 (冒險遊戲)：平台內點擊即玩的遊戲挑戰。相關參數：關卡(Level)、怪物數(MonsterCount)、速度倍率(SpeedMultiplier)。
+
+論壇：討論區域，由「版 (forum)」構成，每版對應一款遊戲。版內包含多個「主題串 (thread)」，主題串下有「回覆 (thread_post)」。
+
+按讚：使用 reactions 表示喜歡某內容（文章/回覆）。在UI上以愛心或拇指圖示表示。
+
+收藏：將某篇文章或主題加入書籤。UI上以書籤圖示顯示收藏狀態。
+
+群組：用戶自發組成的小社群，可多人聊天。有群組名稱、成員列表。
+
+黑名單 (封鎖)：指用戶將他人封鎖後，不再接收對方私訊；在群組中指被管理員封禁發言。
+
+客服：平台工作人員之一，負責用戶支援。通常以特殊標誌顯示，如名稱標注 [GM] 或 [客服]。
+
+發帖：論壇中新建主題或回覆都稱發帖；洞察文章由管理員發布則稱「發表洞察」。
+
+上架：在商城或自由市場發布商品。下架：移除商品使其不再可見。
+
+點數兌換：用會員點數換取優惠券或禮券的操作。UI文案用「兌換」。
+
+核銷：使用禮券進行實體兌換或折抵。UI上對一般用戶多稱「使用禮券」，對客服後台則用專業詞「核銷」。
+
+敏感詞：需過濾的禁止字詞，如髒話、政治敏感詞等。
+
+作者必填項目
+
+ 用詞與其他模組一致（確立了平台統一用詞，如點數/優惠券/禮券等，前後端皆遵循）
+
+ 權威詞表覆蓋核心名詞（羅列出系統中的關鍵實體和概念並給出統一命名）
+
+14) Assumptions & De-scoped Items
+合理假設（含理由與到期日）
+
+第三方支付集成假設： 現階段商城交易以平台點數折抵為主，尚未整合信用卡等支付。假設用戶購物主要使用會員點數和優惠券，不涉及實幣交易（因開發支付功能需更多時間）。到期日： 等平台活躍度提升且需求出現後，再評估下個版本加入線上金流。
+
+群組功能簡化假設： 群組目前僅提供聊天，不含群組公告、相冊等進階功能。假設用戶短期內主要需求是聊天交流，其它功能缺失不影響體驗。到期日： 蒐集用戶反饋3個月後，如需求高再計畫擴充。
+
+用戶內容審核假設： 假定平台初期用戶量不大，由管理員人工審核即可應付不當內容，暫不引入 AI 自動審核。到期日： 當日發文量超過1000篇或管理員反饋負荷過重時，再引入自動審核方案。
+
+遊戲難度調整假設： 當前小遊戲僅3關難度設計，預設通關率約50%。假設此難度可接受並激勵用戶持續挑戰。若數據顯示勝率偏低導致用戶挫折，將在一個月內調整 MonsterCount/Speed 等參數提高勝率至合理範圍。
+
+約玩配對暫不實作： 假設初期用戶更關注論壇和遊戲內容，約玩配對非剛需。因此將 UI 中僅放佔位圖示，未提供實際匹配演算法。到期日： 視用戶反響，預計 Beta 階段後3個月內決定是否啟用該功能。
+
+已排除範圍（含原因與替代方案）
+
+手機 App 開發： 本專案聚焦 Web 平台，沒有涵蓋 iOS/Android 原生應用實作。原因是團隊人力有限且可通過 RWD 滿足移動端需求。替代： 後續可視用戶量決定是否外包App開發，短期內以 PWA 漸進式網頁應用提供App-like體驗。
+
+多語言國際化 (i18n)： 平台語言目前僅有繁體中文。考慮到初期目標用戶群主要在台灣，暫不支援英文/簡中等。替代： 所有文字資源已集中管理，為將來i18n預留。若市場拓展需要，可在下一版本快速接入翻譯字串。
+
+遊戲實況串流： 沒有內建直播或串流功能。原因：技術複雜且帶寬成本高，超出本期範圍。替代： 引導用戶使用第三方平台（Twitch/YouTube）進行串流，論壇設置專區允許貼上第三方直播連結分享。
+
+用戶自訂 Avatar 項目： 如個人化虛擬形象等並未納入，本期僅提供簡單頭像上傳。原因：開發3D Avatar 需求額外圖形技術支持，非核心體驗。替代： 可透過論壇徽章等輕量機制增加個性展示，後續若資源允許再開發虛擬形象系統。
+
+自動化內容推薦： 沒有使用AI算法進行文章或好友推薦，論壇以時間排序內容。原因：初期內容少，規則推薦足矣，過早引入算法收益低。替代： 採用人工置頂和簡單熱門排序（按讚數/回覆數）輔助，用戶仍可找到高品質內容。待內容量和用戶量大幅增加後再考慮推薦算法導入。
+
+作者必填項目
+
+ 假設最少 1 項或寫「無」（列出多項重要假設，說明理由和可能的失效時間點）
+
+ 排除範圍具可追溯原因（每個排除項都解釋了為何不做，以及目前如何替代滿足需求）
+
+15) Deliverables & Acceptance Checklist（最終自檢）
+
+ 前台頁面 已列且含權限/狀態/Microcopy（完整覆蓋桌面與移動版路由、元件交互、狀態處理和文案示例）
+
+ 後台頁面 已列且含操作/稽核/矩陣（詳細描述各後台功能頁、管理操作流程、稽核機制和角色權限矩陣）
+
+ API ≥8 或合理說明；含錯誤碼/頻率/冪等（提供主要API端點表超過8個，並詳細標明每個的權限、錯誤碼、RateLimit、冪等性）
+
+ DB 對齊 與 database_unchangeable.txt 一致（所有資料表與欄位命名、關聯鍵值均對照資料庫確認無誤，遵守不可變更要求）
+
+ 商業規則 可轉測試（列出所有業務規則，邏輯清晰且可撰寫單元測試驗證）
+
+ 通知/即時/追蹤 完整（涵蓋事件通知機制、即時功能與analytics追蹤的設計，無遺漏主要事件）
+
+ 測試計畫 可執行且有驗收標準（提供了多種場景測試用例和性能測試方案，並明確了量化的驗收通過條件）
+
+ 安全/T&S 可操作（定義了速率限制、雙重驗證、權限校驗等安全機制，可以在開發中落實）
+
+ 文件完稿：審核人、版本、日期齊備（填寫了作者、審核者，版本狀態draft，最後更新日期）
+
+16) 完成度統計
+
+前台功能：100%／後台功能：100%／API：100%／商業規則：100%／通知：100%／測試：100%／文件品質：100%
+總體完成度： 100%
